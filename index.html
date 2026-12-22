@@ -1,0 +1,3899 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+  <!-- 基礎 Meta 設定：支援 UTF-8 與手機裝置寬度自適應 -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>出遊分帳計算機｜TripSplit</title>
+
+  <!-- 載入 Google Fonts：Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- 載入 Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- 自訂 Tailwind 主題設定：套用指定參考色票與字體 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              white: '#FFFFFF',
+              black: '#000000',
+              sky: '#77DDFF',
+              green: '#55AA00',
+              orange: '#FF7744',
+              yellow: '#FFFF33',
+              pink: '#FF88C2',
+              purple: '#7744FF',
+            },
+          },
+          boxShadow: {
+            neo: '3px 3px 0px 0px #000000',
+            'neo-sm': '2px 2px 0px 0px #000000',
+            'neo-lg': '5px 5px 0px 0px #000000',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* 全站防左右捲動、基礎字體與觸控體驗優化 */
+    html,
+    body {
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: #FFFFFF;
+      color: #000000;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 極簡幾何點陣背景 */
+    .bg-dot-grid {
+      background-image: radial-gradient(#0000001a 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+
+    /* 俐落按鈕回饋動畫 */
+    .neo-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .neo-btn:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0px 0px #000000;
+    }
+    .neo-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 0px 0px 0px 0px #000000;
+    }
+
+    /* FAQ 展開／收合平滑過渡動畫 */
+    .faq-answer {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.28s ease-out;
+    }
+    .faq-item[data-open="true"] .faq-answer {
+      grid-template-rows: 1fr;
+    }
+    .faq-answer-inner {
+      overflow: hidden;
+    }
+    .faq-icon {
+      transition: transform 0.24s ease;
+    }
+    .faq-item[data-open="true"] .faq-icon {
+      transform: rotate(45deg);
+    }
+
+    /* Toast 通知動畫 */
+    @keyframes slideUpFade {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 16px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+    .toast-animate {
+      animation: slideUpFade 0.22s ease-out forwards;
+    }
+
+    /* Modal 進場動畫 */
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: scale(0.95) translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .modal-pop {
+      animation: modalPop 0.18s ease-out forwards;
+    }
+
+    /* 保持數字輸入框箭頭整齊不突兀 */
+    input[type='number']::-webkit-inner-spin-button,
+    input[type='number']::-webkit-outer-spin-button {
+      opacity: 0.45;
+    }
+  </style>
+</head>
+<body class="bg-brand-white text-brand-black antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== 頂部導覽列 ==================== -->
+  <header class="sticky top-0 z-40 w-full bg-brand-white/95 backdrop-blur-sm border-b-2 border-brand-black">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- 品牌 Logo 與名稱 -->
+      <a href="#top" class="flex items-center gap-2.5 min-w-0 shrink-0 group">
+        <span class="w-9 h-9 rounded-xl bg-brand-sky border-2 border-brand-black shadow-neo-sm flex items-center justify-center shrink-0 group-hover:bg-brand-yellow transition-colors">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          </svg>
+        </span>
+        <span class="font-black text-base sm:text-lg tracking-tight truncate" data-i18n="brandName">出遊分帳計算機</span>
+      </a>
+
+      <!-- 桌面版平滑捲動導覽選單 -->
+      <nav class="hidden md:flex items-center gap-1 lg:gap-2" aria-label="Main navigation">
+        <a href="#calculator" class="px-3 py-1.5 rounded-lg text-sm font-bold hover:bg-brand-sky/45 transition-colors" data-i18n="navCalc">開始記帳</a>
+        <a href="#expenses" class="px-3 py-1.5 rounded-lg text-sm font-bold hover:bg-brand-pink/45 transition-colors" data-i18n="navExpenses">花費明細</a>
+        <a href="#settlement" class="px-3 py-1.5 rounded-lg text-sm font-bold hover:bg-brand-green/25 transition-colors" data-i18n="navSettlement">結算結果</a>
+        <a href="#faq" class="px-3 py-1.5 rounded-lg text-sm font-bold hover:bg-brand-yellow/70 transition-colors" data-i18n="navFaq">常見問題</a>
+      </nav>
+
+      <!-- 右側功能按鈕：中英雙語切換 & 手機選單 -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          id="langToggleBtn"
+          type="button"
+          class="neo-btn px-3 py-1.5 rounded-full bg-brand-white border-2 border-brand-black shadow-neo-sm text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
+          aria-label="Toggle language"
+        >
+          <span class="w-2 h-2 rounded-full bg-brand-purple"></span>
+          <span id="langToggleLabel">EN</span>
+        </button>
+
+        <button
+          id="mobileMenuBtn"
+          type="button"
+          class="md:hidden p-2 rounded-xl border-2 border-brand-black bg-brand-white hover:bg-brand-yellow/60 transition-colors cursor-pointer"
+          aria-label="Open menu"
+          aria-expanded="false"
+        >
+          <svg id="menuOpenIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+          <svg id="menuCloseIcon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 手機版展開導覽選單 -->
+    <div id="mobileMenu" class="hidden md:hidden border-t-2 border-brand-black bg-brand-white px-4 py-3 space-y-1">
+      <a href="#calculator" class="mobile-nav-link block px-3 py-2.5 rounded-xl font-bold hover:bg-brand-sky/45 transition-colors" data-i18n="navCalc">開始記帳</a>
+      <a href="#expenses" class="mobile-nav-link block px-3 py-2.5 rounded-xl font-bold hover:bg-brand-pink/45 transition-colors" data-i18n="navExpenses">花費明細</a>
+      <a href="#settlement" class="mobile-nav-link block px-3 py-2.5 rounded-xl font-bold hover:bg-brand-green/25 transition-colors" data-i18n="navSettlement">結算結果</a>
+      <a href="#faq" class="mobile-nav-link block px-3 py-2.5 rounded-xl font-bold hover:bg-brand-yellow/70 transition-colors" data-i18n="navFaq">常見問題</a>
+    </div>
+  </header>
+
+  <main id="top" class="flex-1 w-full">
+
+    <!-- ==================== 首頁大標題區 (Hero) ==================== -->
+    <section class="w-full bg-dot-grid border-b-2 border-brand-black">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 lg:py-20">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <!-- 左側主標題與快速操作 -->
+          <div class="lg:col-span-7 space-y-5 min-w-0">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-yellow border-2 border-brand-black shadow-neo-sm text-xs sm:text-sm font-bold">
+              <span class="w-2 h-2 rounded-full bg-brand-orange shrink-0"></span>
+              <span data-i18n="heroBadge">專為朋友出遊、團購聚餐打造的極簡分帳工具</span>
+            </div>
+
+            <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black leading-tight tracking-tight break-words" data-i18n="heroTitle">
+              出遊不再算到頭昏，自動算清誰該給誰多少錢
+            </h1>
+
+            <p class="text-base sm:text-lg text-neutral-700 leading-relaxed max-w-2xl" data-i18n="heroSubtitle">
+              支援同行人數調整、內建加減乘除計算機、CSV 上傳與收支不等防呆提醒。一秒產出最少轉帳次數的結算清單，直接複製分享到群組！
+            </p>
+
+            <div class="flex flex-wrap items-center gap-3 pt-2">
+              <a
+                href="#calculator"
+                class="neo-btn px-6 py-3 rounded-xl bg-brand-purple text-brand-white border-2 border-brand-black shadow-neo font-bold text-sm sm:text-base inline-flex items-center gap-2"
+              >
+                <span data-i18n="heroCtaStart">立即開始記帳</span>
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+              </a>
+
+              <button
+                id="heroLoadSampleBtn"
+                type="button"
+                class="neo-btn px-5 py-3 rounded-xl bg-brand-yellow text-brand-black border-2 border-brand-black shadow-neo font-bold text-sm sm:text-base inline-flex items-center gap-2 cursor-pointer"
+              >
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1" /></svg>
+                <span data-i18n="loadSample">載入範例資料</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 右側即時概況儀表卡 -->
+          <div class="lg:col-span-5 min-w-0">
+            <div class="bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo-lg p-5 sm:p-6 space-y-4">
+              <div class="flex items-center justify-between gap-2 border-b-2 border-brand-black pb-3">
+                <span class="font-black text-base truncate" data-i18n="heroCardTitle">目前旅程即時總覽</span>
+                <span id="heroBalancePill" class="px-2.5 py-0.5 rounded-full text-xs font-bold border border-brand-black bg-brand-green text-brand-white whitespace-nowrap" data-i18n="statusBalanced">收支平衡</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div class="p-3.5 rounded-xl bg-brand-sky/35 border-2 border-brand-black min-w-0">
+                  <div class="text-xs font-bold text-neutral-700" data-i18n="statTotalExpense">總花費金額</div>
+                  <div id="heroTotalSpend" class="text-xl sm:text-2xl font-black mt-1 break-all">$0</div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-brand-pink/35 border-2 border-brand-black min-w-0">
+                  <div class="text-xs font-bold text-neutral-700" data-i18n="statPeopleCount">同行人數</div>
+                  <div id="heroPeopleCount" class="text-xl sm:text-2xl font-black mt-1">4</div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-brand-yellow/60 border-2 border-brand-black min-w-0">
+                  <div class="text-xs font-bold text-neutral-700" data-i18n="statExpenseRecords">花費筆數</div>
+                  <div id="heroRecordCount" class="text-xl sm:text-2xl font-black mt-1">0</div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-brand-green/20 border-2 border-brand-black min-w-0">
+                  <div class="text-xs font-bold text-neutral-700" data-i18n="statTransferCount">需轉帳次數</div>
+                  <div id="heroTransferCount" class="text-xl sm:text-2xl font-black mt-1">0</div>
+                </div>
+              </div>
+
+              <!-- 色彩點綴條（呼應指定色票） -->
+              <div class="flex gap-1.5 pt-1" aria-hidden="true">
+                <span class="h-2 flex-1 rounded-full bg-brand-sky border border-brand-black"></span>
+                <span class="h-2 flex-1 rounded-full bg-brand-green border border-brand-black"></span>
+                <span class="h-2 flex-1 rounded-full bg-brand-orange border border-brand-black"></span>
+                <span class="h-2 flex-1 rounded-full bg-brand-yellow border border-brand-black"></span>
+                <span class="h-2 flex-1 rounded-full bg-brand-pink border border-brand-black"></span>
+                <span class="h-2 flex-1 rounded-full bg-brand-purple border border-brand-black"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 區塊一：輸入區（人數 + 新增花費 + CSV） ==================== -->
+    <section id="calculator" class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6 scroll-mt-20">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-md bg-brand-sky border border-brand-black text-xs font-bold mb-2" data-i18n="stepBadge1">STEP 1 &amp; 2</span>
+          <h2 class="text-2xl sm:text-3xl font-black tracking-tight" data-i18n="calcSectionTitle">設定人數與輸入花費</h2>
+        </div>
+
+        <!-- 快捷操作工具列：範例資料、CSV 上傳與範本下載 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="loadSampleBtn"
+            type="button"
+            class="neo-btn px-3.5 py-2 rounded-xl bg-brand-yellow border-2 border-brand-black shadow-neo-sm text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1" /></svg>
+            <span data-i18n="loadSample">載入範例資料</span>
+          </button>
+
+          <label
+            for="csvFileInput"
+            class="neo-btn px-3.5 py-2 rounded-xl bg-brand-sky border-2 border-brand-black shadow-neo-sm text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" /></svg>
+            <span data-i18n="uploadCsv">CSV 上傳</span>
+          </label>
+          <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+
+          <button
+            id="downloadTemplateBtn"
+            type="button"
+            class="px-3 py-2 rounded-xl bg-brand-white border-2 border-brand-black text-xs sm:text-sm font-bold hover:bg-neutral-100 transition-colors cursor-pointer"
+            data-i18n="downloadCsvTemplate"
+          >
+            下載範本
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 1：同行人數與旅伴名稱 -->
+      <div class="bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 class="font-black text-lg flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-brand-pink border border-brand-black text-xs flex items-center justify-center shrink-0">1</span>
+              <span data-i18n="travelersTitle">同行人數與旅伴名稱</span>
+            </h3>
+            <p class="text-xs sm:text-sm text-neutral-600 mt-0.5" data-i18n="travelersHint">調整人數或直接點擊欄位修改姓名，系統將自動同步付款人與分攤選項。</p>
+          </div>
+
+          <div class="flex items-center gap-2 self-start sm:self-auto shrink-0">
+            <label for="travelerCountInput" class="text-sm font-bold whitespace-nowrap" data-i18n="peopleCountLabel">同行人數</label>
+            <div class="inline-flex items-center border-2 border-brand-black rounded-xl overflow-hidden bg-brand-white shadow-neo-sm">
+              <button
+                id="decreasePeopleBtn"
+                type="button"
+                class="w-10 h-10 font-black text-lg hover:bg-brand-orange/30 active:bg-brand-orange/60 transition-colors cursor-pointer"
+                aria-label="Decrease travelers"
+              >−</button>
+              <input
+                id="travelerCountInput"
+                type="number"
+                min="2"
+                max="20"
+                value="4"
+                class="w-12 h-10 text-center font-black text-base border-x-2 border-brand-black focus:outline-none focus:bg-brand-yellow/35"
+              />
+              <button
+                id="increasePeopleBtn"
+                type="button"
+                class="w-10 h-10 font-black text-lg hover:bg-brand-green/30 active:bg-brand-green/60 transition-colors cursor-pointer"
+                aria-label="Increase travelers"
+              >+</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="membersGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5"></div>
+      </div>
+
+      <!-- STEP 2：新增 / 編輯花費卡片 -->
+      <div class="bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-black text-lg flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-brand-sky border border-brand-black text-xs flex items-center justify-center shrink-0">2</span>
+            <span id="formModeTitle" data-i18n="addExpenseTitle">新增一筆花費</span>
+          </h3>
+          <span id="editingBadge" class="hidden px-2.5 py-0.5 rounded-full bg-brand-yellow border border-brand-black text-xs font-bold" data-i18n="editingModeBadge">編輯模式</span>
+        </div>
+
+        <form id="expenseForm" novalidate class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
+            <!-- 項目名稱 -->
+            <div class="lg:col-span-4 min-w-0">
+              <label for="itemInput" class="block text-sm font-bold mb-1.5">
+                <span data-i18n="fieldItem">項目／名稱</span> <span class="text-brand-orange">*</span>
+              </label>
+              <input
+                id="itemInput"
+                type="text"
+                maxlength="60"
+                class="w-full px-3.5 py-2.5 rounded-xl border-2 border-brand-black bg-brand-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-purple"
+                data-i18n-placeholder="fieldItemPlaceholder"
+                placeholder="例如：高鐵票、晚餐熱炒（含飲料）"
+              />
+            </div>
+
+            <!-- 金額與內建計算機按鈕 -->
+            <div class="lg:col-span-3 min-w-0">
+              <label for="amountInput" class="block text-sm font-bold mb-1.5">
+                <span data-i18n="fieldAmount">花費金額</span> <span class="text-brand-orange">*</span>
+              </label>
+              <div class="flex items-stretch gap-1.5">
+                <div class="relative flex-1 min-w-0">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 font-black text-neutral-500">$</span>
+                  <input
+                    id="amountInput"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="w-full pl-7 pr-2.5 py-2.5 rounded-xl border-2 border-brand-black bg-brand-white text-sm font-black focus:outline-none focus:ring-2 focus:ring-brand-purple"
+                    placeholder="0"
+                  />
+                </div>
+                <button
+                  id="openCalcBtn"
+                  type="button"
+                  class="neo-btn px-3 rounded-xl bg-brand-yellow border-2 border-brand-black shadow-neo-sm flex items-center justify-center gap-1 text-xs font-black shrink-0 cursor-pointer"
+                  data-i18n-title="openCalculator"
+                  title="開啟計算機"
+                >
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="2" width="16" height="20" rx="2" />
+                    <path d="M8 6h8M8 10h2M14 10h2M8 14h2M14 14h2M8 18h2M14 18h2" />
+                  </svg>
+                  <span class="hidden sm:inline lg:hidden xl:inline" data-i18n="calcBtnShort">計算機</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 付款人 -->
+            <div class="lg:col-span-2 min-w-0">
+              <label for="payerSelect" class="block text-sm font-bold mb-1.5" data-i18n="fieldPayer">付款人</label>
+              <select
+                id="payerSelect"
+                class="w-full px-3 py-2.5 rounded-xl border-2 border-brand-black bg-brand-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-purple"
+              ></select>
+            </div>
+
+            <!-- 分類 -->
+            <div class="sm:col-span-1 lg:col-span-3 min-w-0">
+              <label for="categorySelect" class="block text-sm font-bold mb-1.5" data-i18n="fieldCategory">分類</label>
+              <select
+                id="categorySelect"
+                class="w-full px-3 py-2.5 rounded-xl border-2 border-brand-black bg-brand-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-purple"
+              ></select>
+            </div>
+
+            <!-- 日期選擇 -->
+            <div class="sm:col-span-1 lg:col-span-3 min-w-0">
+              <label for="dateInput" class="block text-sm font-bold mb-1.5" data-i18n="fieldDate">日期選擇</label>
+              <input
+                id="dateInput"
+                type="date"
+                class="w-full px-3 py-2.5 rounded-xl border-2 border-brand-black bg-brand-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-purple"
+              />
+            </div>
+
+            <!-- 詳細備註 -->
+            <div class="sm:col-span-2 lg:col-span-9 min-w-0">
+              <label for="noteInput" class="block text-sm font-bold mb-1.5" data-i18n="fieldNote">詳細備註（選填）</label>
+              <input
+                id="noteInput"
+                type="text"
+                maxlength="120"
+                class="w-full px-3.5 py-2.5 rounded-xl border-2 border-brand-black bg-brand-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple"
+                data-i18n-placeholder="fieldNotePlaceholder"
+                placeholder="例如：刷卡回饋後實付、小明不喝酒未分攤"
+              />
+            </div>
+
+            <!-- 支出圖片上傳（選填，最多 4 張） -->
+            <div class="sm:col-span-2 lg:col-span-12 min-w-0 space-y-2.5 pt-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="imageFileInput" class="block text-sm font-bold" data-i18n="fieldImages">支出圖片／收據（選填，最多 4 張）</label>
+                <span class="text-xs font-medium text-neutral-500" data-i18n="fieldImagesHint">支援手機拍照、本機圖片上傳（自動壓縮）或貼上圖片網址</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <label
+                  for="imageFileInput"
+                  class="neo-btn px-3.5 py-2 rounded-xl bg-brand-pink text-brand-black border-2 border-brand-black shadow-neo-sm text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
+                  <span data-i18n="btnUploadImage">上傳圖片</span>
+                </label>
+                <input id="imageFileInput" type="file" accept="image/*" multiple class="hidden" />
+
+                <div class="flex flex-1 min-w-[200px] items-stretch gap-1.5">
+                  <input
+                    id="imageUrlInput"
+                    type="url"
+                    class="flex-1 min-w-0 px-3 py-2 rounded-xl border-2 border-brand-black bg-brand-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple"
+                    data-i18n-placeholder="imageUrlPlaceholder"
+                    placeholder="或貼上圖片網址（https://...）"
+                  />
+                  <button
+                    id="addImageUrlBtn"
+                    type="button"
+                    class="px-3 py-2 rounded-xl border-2 border-brand-black bg-brand-white text-xs sm:text-sm font-bold hover:bg-brand-yellow/60 transition-colors cursor-pointer shrink-0"
+                    data-i18n="btnAddImageUrl"
+                  >加入</button>
+                </div>
+              </div>
+
+              <!-- 表單已選圖片預覽縮圖 -->
+              <div id="formImagePreviews" class="hidden flex flex-wrap gap-2.5 pt-1"></div>
+            </div>
+          </div>
+
+          <!-- 分攤模式（平均分攤 / 自訂金額防呆） -->
+          <div class="p-4 rounded-xl bg-neutral-50 border-2 border-brand-black space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm font-black" data-i18n="splitModeLabel">分攤方式</span>
+              <div class="inline-flex rounded-xl border-2 border-brand-black overflow-hidden bg-brand-white">
+                <button
+                  id="splitEqualTab"
+                  type="button"
+                  class="px-3.5 py-1.5 text-xs sm:text-sm font-bold bg-brand-sky border-r-2 border-brand-black cursor-pointer"
+                  data-i18n="splitModeEqual"
+                >平均分攤</button>
+                <button
+                  id="splitCustomTab"
+                  type="button"
+                  class="px-3.5 py-1.5 text-xs sm:text-sm font-bold bg-brand-white cursor-pointer"
+                  data-i18n="splitModeCustom"
+                >自訂金額</button>
+              </div>
+            </div>
+
+            <!-- 平均分攤面板 -->
+            <div id="equalSplitPanel" class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="text-neutral-600 font-medium" data-i18n="splitEqualHint">點擊選擇參與這筆花費的旅伴（預設全員平分）</span>
+                <div class="flex items-center gap-2">
+                  <button id="selectAllSplitBtn" type="button" class="underline font-bold hover:text-brand-purple cursor-pointer" data-i18n="selectAll">全選</button>
+                  <span class="text-neutral-300">|</span>
+                  <span id="equalPreviewText" class="font-bold text-brand-green"></span>
+                </div>
+              </div>
+              <div id="equalSplitChips" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- 自訂金額面板 -->
+            <div id="customSplitPanel" class="hidden space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="text-neutral-600 font-medium" data-i18n="splitCustomHint">手動填入每人應分攤金額；若加總不等於總花費，系統將跳出友善提醒。</span>
+                <button
+                  id="autoBalanceCustomBtn"
+                  type="button"
+                  class="px-2.5 py-1 rounded-lg bg-brand-yellow border border-brand-black font-bold hover:opacity-85 cursor-pointer"
+                  data-i18n="autoEqualFill"
+                >自動帶入均分</button>
+              </div>
+              <div id="customSplitInputs" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></div>
+              <div id="customDiffBar" class="p-2.5 rounded-lg border-2 border-brand-black text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2 bg-brand-white">
+                <span id="customSumText"></span>
+                <span id="customDiffBadge"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 表單內聯友善錯誤提醒框 -->
+          <div id="formWarningBox" class="hidden p-3.5 rounded-xl bg-brand-orange/20 border-2 border-brand-black text-sm font-bold flex items-start gap-2.5" role="alert">
+            <span class="w-6 h-6 rounded-full bg-brand-orange text-brand-white border border-brand-black flex items-center justify-center shrink-0 text-xs font-black">!</span>
+            <span id="formWarningText" class="leading-relaxed"></span>
+          </div>
+
+          <!-- 表單送出按鈕列 -->
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button
+              id="submitExpenseBtn"
+              type="submit"
+              class="neo-btn flex-1 sm:flex-none px-7 py-3 rounded-xl bg-brand-purple text-brand-white border-2 border-brand-black shadow-neo font-black text-sm sm:text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+              <span id="submitBtnLabel" data-i18n="btnAddExpense">加入這筆花費</span>
+            </button>
+
+            <button
+              id="cancelEditBtn"
+              type="button"
+              class="hidden px-5 py-3 rounded-xl bg-brand-white border-2 border-brand-black font-bold text-sm hover:bg-neutral-100 transition-colors cursor-pointer"
+              data-i18n="btnCancelEdit"
+            >取消編輯</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== 區塊二：花費明細與分類篩選 ==================== -->
+    <section id="expenses" class="max-w-6xl mx-auto px-4 sm:px-6 pb-12 sm:pb-16 space-y-5 scroll-mt-20">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-md bg-brand-pink border border-brand-black text-xs font-bold mb-2" data-i18n="stepBadge2">EXPENSES</span>
+          <h2 class="text-2xl sm:text-3xl font-black tracking-tight" data-i18n="expensesTitle">花費明細與分類篩選</h2>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+          <!-- 下拉式選單：分開文字明細與圖片明細 -->
+          <div class="flex items-center gap-1.5">
+            <label for="expenseViewSelect" class="font-bold text-neutral-600 whitespace-nowrap" data-i18n="viewModeLabel">檢視：</label>
+            <select id="expenseViewSelect" class="px-3 py-1.5 rounded-lg border-2 border-brand-black bg-brand-sky/35 font-bold focus:outline-none focus:ring-2 focus:ring-brand-purple cursor-pointer">
+              <option value="both" data-i18n="viewModeBoth">全部（文字＋圖片）</option>
+              <option value="text" data-i18n="viewModeText">文字明細</option>
+              <option value="image" data-i18n="viewModeImage">圖片明細</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <label for="sortSelect" class="font-bold text-neutral-600 whitespace-nowrap" data-i18n="sortLabel">排序：</label>
+            <select id="sortSelect" class="px-3 py-1.5 rounded-lg border-2 border-brand-black bg-brand-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-purple cursor-pointer">
+              <option value="dateDesc" data-i18n="sortDateDesc">日期新到舊</option>
+              <option value="dateAsc" data-i18n="sortDateAsc">日期舊到新</option>
+              <option value="amountDesc" data-i18n="sortAmountDesc">金額高到低</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分類篩選按鈕列 + 篩選小計 -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-brand-white border-2 border-brand-black rounded-2xl p-3.5 sm:p-4 shadow-neo-sm">
+        <div id="categoryFilterBar" class="flex flex-wrap gap-2"></div>
+        <div class="text-sm font-black px-3 py-1.5 rounded-xl bg-brand-yellow/65 border border-brand-black self-start md:self-auto whitespace-nowrap">
+          <span data-i18n="filteredSubtotal">篩選小計</span>：<span id="filteredSubtotalAmount">$0</span>
+        </div>
+      </div>
+
+      <!-- 卡片快速上傳圖片共用的隱藏檔案欄位 -->
+      <input id="quickCardImageInput" type="file" accept="image/*" multiple class="hidden" />
+
+      <!-- 花費明細清單（響應式卡片／圖片檢視切換） -->
+      <div id="expenseList" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== 區塊三：分帳結算結果與輸出防呆 ==================== -->
+    <section id="settlement" class="w-full border-y-2 border-brand-black bg-dot-grid scroll-mt-20">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-md bg-brand-green text-brand-white border border-brand-black text-xs font-bold mb-2" data-i18n="stepBadge3">SETTLEMENT</span>
+            <h2 class="text-2xl sm:text-3xl font-black tracking-tight" data-i18n="settlementTitle">自動結算結果：誰該給誰多少錢</h2>
+          </div>
+
+          <!-- 一鍵分享、匯出 CSV 與刪除/重置 -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="shareResultBtn"
+              type="button"
+              class="neo-btn px-5 py-2.5 rounded-xl bg-brand-purple text-brand-white border-2 border-brand-black shadow-neo font-bold text-sm inline-flex items-center gap-2 cursor-pointer"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" /></svg>
+              <span data-i18n="btnShare">一鍵分享</span>
+            </button>
+
+            <button
+              id="exportCsvBtn"
+              type="button"
+              class="neo-btn px-4 py-2.5 rounded-xl bg-brand-sky text-brand-black border-2 border-brand-black shadow-neo-sm font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
+              <span data-i18n="btnExportCsv">匯出 CSV</span>
+            </button>
+
+            <button
+              id="resetAllBtn"
+              type="button"
+              class="neo-btn px-4 py-2.5 rounded-xl bg-brand-orange text-brand-white border-2 border-brand-black shadow-neo-sm font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6m5 0V4a1 1 0 011-1h2a1 1 0 011 1v2" /></svg>
+              <span data-i18n="btnReset">刪除／重置</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 收支平衡檢核提示橫幅（不相等時跳出醒目友善提醒） -->
+        <div id="balanceAlertBanner" class="p-4 rounded-2xl border-2 border-brand-black shadow-neo-sm flex items-start gap-3"></div>
+
+        <!-- 關鍵數字總覽卡片 -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-brand-white border-2 border-brand-black rounded-2xl p-4 shadow-neo-sm min-w-0">
+            <div class="text-xs font-bold text-neutral-600" data-i18n="sumTotalPaid">實付總金額</div>
+            <div id="sumTotalPaid" class="text-xl sm:text-2xl font-black mt-1 break-all">$0</div>
+          </div>
+          <div class="bg-brand-white border-2 border-brand-black rounded-2xl p-4 shadow-neo-sm min-w-0">
+            <div class="text-xs font-bold text-neutral-600" data-i18n="sumTotalAllocated">分攤應收總額</div>
+            <div id="sumTotalAllocated" class="text-xl sm:text-2xl font-black mt-1 break-all">$0</div>
+          </div>
+          <div class="bg-brand-white border-2 border-brand-black rounded-2xl p-4 shadow-neo-sm min-w-0">
+            <div class="text-xs font-bold text-neutral-600" data-i18n="sumPerPersonAvg">每人平均花費</div>
+            <div id="sumPerPersonAvg" class="text-xl sm:text-2xl font-black mt-1 break-all">$0</div>
+          </div>
+          <div class="bg-brand-white border-2 border-brand-black rounded-2xl p-4 shadow-neo-sm min-w-0">
+            <div class="text-xs font-bold text-neutral-600" data-i18n="sumBalanceDiff">收支差額</div>
+            <div id="sumBalanceDiff" class="text-xl sm:text-2xl font-black mt-1 break-all">$0</div>
+          </div>
+        </div>
+
+        <!-- 左右雙欄：最少轉帳建議 + 每位旅伴明細 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- 左欄：最少轉帳次數建議 -->
+          <div class="lg:col-span-6 bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo p-5 sm:p-6 space-y-4 min-w-0">
+            <div class="flex items-center justify-between gap-2 border-b-2 border-brand-black pb-3">
+              <h3 class="font-black text-lg" data-i18n="transferPlanTitle">最少轉帳次數建議</h3>
+              <span id="transferPlanBadge" class="px-2.5 py-0.5 rounded-full bg-brand-sky border border-brand-black text-xs font-bold whitespace-nowrap">0</span>
+            </div>
+            <div id="transferPlanList" class="space-y-2.5"></div>
+          </div>
+
+          <!-- 右欄：每人已付、應付與淨額 -->
+          <div class="lg:col-span-6 bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo p-5 sm:p-6 space-y-4 min-w-0">
+            <div class="flex items-center justify-between gap-2 border-b-2 border-brand-black pb-3">
+              <h3 class="font-black text-lg" data-i18n="memberLedgerTitle">每位旅伴收支明細</h3>
+              <span class="text-xs font-bold text-neutral-500 whitespace-nowrap" data-i18n="memberLedgerLegend">＋應收 / −應付</span>
+            </div>
+            <div id="memberLedgerList" class="space-y-3"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 區塊四：3 題可展開 FAQ ==================== -->
+    <section id="faq" class="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-6 scroll-mt-20">
+      <div class="text-center space-y-2">
+        <span class="inline-block px-2.5 py-0.5 rounded-md bg-brand-yellow border border-brand-black text-xs font-bold">FAQ</span>
+        <h2 class="text-2xl sm:text-3xl font-black tracking-tight" data-i18n="faqTitle">常見問題</h2>
+      </div>
+
+      <div id="faqList" class="space-y-3">
+        <!-- FAQ 1 -->
+        <div class="faq-item bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo-sm overflow-hidden" data-open="false">
+          <button type="button" class="faq-toggle w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-brand-sky/20 transition-colors cursor-pointer" aria-expanded="false">
+            <span class="font-black text-sm sm:text-base leading-snug" data-i18n="faqQ1">1. 有人中途才加入或部分花費不參與（例如不喝酒），怎麼分帳？</span>
+            <span class="faq-icon w-7 h-7 rounded-full bg-brand-sky border-2 border-brand-black flex items-center justify-center shrink-0 font-black text-lg leading-none">+</span>
+          </button>
+          <div class="faq-answer">
+            <div class="faq-answer-inner">
+              <p class="px-5 pb-5 pt-1 text-sm sm:text-base text-neutral-700 leading-relaxed border-t border-neutral-200" data-i18n="faqA1">
+                在新增花費的「分攤方式」區塊中，只要在「平均分攤」模式下點選取消沒有參與的旅伴即可；若需要每個人分攤不同金額（例如各自點餐），則切換至「自訂金額」手動填寫。系統在加總不等於總花費時會自動跳出提醒，避免算錯！
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- FAQ 2 -->
+        <div class="faq-item bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo-sm overflow-hidden" data-open="false">
+          <button type="button" class="faq-toggle w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-brand-pink/20 transition-colors cursor-pointer" aria-expanded="false">
+            <span class="font-black text-sm sm:text-base leading-snug" data-i18n="faqQ2">2. CSV 上傳需要什麼格式？有提供範本下載嗎？</span>
+            <span class="faq-icon w-7 h-7 rounded-full bg-brand-pink border-2 border-brand-black flex items-center justify-center shrink-0 font-black text-lg leading-none">+</span>
+          </button>
+          <div class="faq-answer">
+            <div class="faq-answer-inner">
+              <p class="px-5 pb-5 pt-1 text-sm sm:text-base text-neutral-700 leading-relaxed border-t border-neutral-200" data-i18n="faqA2">
+                只要點擊輸入區右上方的「下載範本」即可取得標準 UTF-8 CSV 檔案。欄位支援「項目、金額、付款人、分類、日期、備註、參與者（以分號 ; 分隔）」。匯入時若遇到尚未在名單上的付款人，系統會自動新增並重新計算結算清單。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- FAQ 3 -->
+        <div class="faq-item bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo-sm overflow-hidden" data-open="false">
+          <button type="button" class="faq-toggle w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-brand-yellow/35 transition-colors cursor-pointer" aria-expanded="false">
+            <span class="font-black text-sm sm:text-base leading-snug" data-i18n="faqQ3">3. 為什麼結算建議跟大家各自兩兩互算的轉帳次數不一樣？</span>
+            <span class="faq-icon w-7 h-7 rounded-full bg-brand-yellow border-2 border-brand-black flex items-center justify-center shrink-0 font-black text-lg leading-none">+</span>
+          </button>
+          <div class="faq-answer">
+            <div class="faq-answer-inner">
+              <p class="px-5 pb-5 pt-1 text-sm sm:text-base text-neutral-700 leading-relaxed border-t border-neutral-200" data-i18n="faqA3">
+                本網站採用「最少轉帳次數演算法」：先統整每個人整趟旅程的「實付 − 應付淨額」，再讓應付最多的人優先轉給應收最多的人，最終每位旅伴拿到的淨額完全相同，但轉帳次數大幅減少，也不用再你還我、我還他轉來轉去！
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 頁尾 ==================== -->
+  <footer class="w-full border-t-2 border-brand-black bg-brand-white">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm">
+      <div class="flex items-center gap-2 font-bold">
+        <span class="w-3 h-3 rounded-full bg-brand-purple border border-brand-black"></span>
+        <span data-i18n="footerCopy">出遊分帳計算機 TripSplit · 資料僅儲存於您的瀏覽器本機</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <button
+          id="openGithubGuideBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-lg border-2 border-brand-black font-bold bg-brand-white hover:bg-brand-yellow transition-colors cursor-pointer"
+          data-i18n="footerDeployBtn"
+        >GitHub Pages 部署說明</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== Modal 1：內建加減乘除計算機 ==================== -->
+  <div id="calcModal" class="fixed inset-0 z-50 hidden bg-brand-black/55 backdrop-blur-[2px] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="calcModalTitle">
+    <div class="modal-pop w-full max-w-xs bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo-lg overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 bg-brand-yellow border-b-2 border-brand-black">
+        <h3 id="calcModalTitle" class="font-black text-base" data-i18n="calcTitle">花費計算機</h3>
+        <button id="closeCalcBtn" type="button" class="w-8 h-8 rounded-lg border-2 border-brand-black bg-brand-white font-black hover:bg-brand-orange hover:text-brand-white transition-colors cursor-pointer" aria-label="Close">×</button>
+      </div>
+
+      <div class="p-4 space-y-3">
+        <!-- 計算機顯示螢幕 -->
+        <div class="p-3 rounded-xl bg-neutral-100 border-2 border-brand-black text-right min-h-[78px] flex flex-col justify-between break-all">
+          <div id="calcExprDisplay" class="text-xs font-bold text-neutral-500 min-h-[18px]"></div>
+          <div id="calcResultDisplay" class="text-2xl font-black tracking-tight">0</div>
+        </div>
+        <div id="calcErrorText" class="hidden text-xs font-bold text-brand-orange text-center"></div>
+
+        <!-- 計算機按鍵盤 -->
+        <div class="grid grid-cols-4 gap-2" id="calcKeypad">
+          <button type="button" data-calc="C" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-orange text-brand-white font-black shadow-neo-sm active:translate-y-0.5 cursor-pointer">C</button>
+          <button type="button" data-calc="BACK" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-pink font-black shadow-neo-sm active:translate-y-0.5 cursor-pointer" aria-label="Backspace">⌫</button>
+          <button type="button" data-calc="%" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-sky font-black shadow-neo-sm active:translate-y-0.5 cursor-pointer">%</button>
+          <button type="button" data-calc="/" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-yellow font-black text-lg shadow-neo-sm active:translate-y-0.5 cursor-pointer">÷</button>
+
+          <button type="button" data-calc="7" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-white font-black shadow-neo-sm hover:bg-neutral-100 cursor-pointer">7</button>
+          <button type="button" data-calc="8" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-white font-black shadow-neo-sm hover:bg-neutral-100 cursor-pointer">8</button>
+          <button type="button" data-calc="9" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-white font-black shadow-neo-sm hover:bg-neutral-100 cursor-pointer">9</button>
+          <button type="button" data-calc="*" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-yellow font-black text-lg shadow-neo-sm active:translate-y-0.5 cursor-pointer">×</button>
+
+          <button type="button" data-calc="4" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-white font-black shadow-neo-sm hover:bg-neutral-100 cursor-pointer">4</button>
+          <button type="button" data-calc="5" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-white font-black shadow-neo-sm hover:bg-neutral-100 cursor-pointer">5</button>
+          <button type="button" data-calc="6" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-white font-black shadow-neo-sm hover:bg-neutral-100 cursor-pointer">6</button>
+          <button type="button" data-calc="-" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-yellow font-black text-lg shadow-neo-sm active:translate-y-0.5 cursor-pointer">−</button>
+
+          <button type="button" data-calc="1" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-white font-black shadow-neo-sm hover:bg-neutral-100 cursor-pointer">1</button>
+          <button type="button" data-calc="2" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-white font-black shadow-neo-sm hover:bg-neutral-100 cursor-pointer">2</button>
+          <button type="button" data-calc="3" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-white font-black shadow-neo-sm hover:bg-neutral-100 cursor-pointer">3</button>
+          <button type="button" data-calc="+" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-yellow font-black text-lg shadow-neo-sm active:translate-y-0.5 cursor-pointer">+</button>
+
+          <button type="button" data-calc="0" class="calc-key col-span-2 h-11 rounded-xl border-2 border-brand-black bg-brand-white font-black shadow-neo-sm hover:bg-neutral-100 cursor-pointer">0</button>
+          <button type="button" data-calc="." class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-white font-black text-lg shadow-neo-sm hover:bg-neutral-100 cursor-pointer">.</button>
+          <button type="button" data-calc="=" class="calc-key h-11 rounded-xl border-2 border-brand-black bg-brand-green text-brand-white font-black text-lg shadow-neo-sm active:translate-y-0.5 cursor-pointer">=</button>
+        </div>
+
+        <button
+          id="applyCalcBtn"
+          type="button"
+          class="neo-btn w-full py-2.5 rounded-xl bg-brand-purple text-brand-white border-2 border-brand-black shadow-neo-sm font-black text-sm cursor-pointer"
+          data-i18n="calcApply"
+        >帶入花費金額</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 2：一鍵分享預覽與複製 ==================== -->
+  <div id="shareModal" class="fixed inset-0 z-50 hidden bg-brand-black/55 backdrop-blur-[2px] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="modal-pop w-full max-w-md max-h-[90vh] flex flex-col bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo-lg overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 bg-brand-purple text-brand-white border-b-2 border-brand-black">
+        <h3 id="shareModalTitle" class="font-black text-base" data-i18n="shareModalTitle">一鍵分享結算清單</h3>
+        <button id="closeShareBtn" type="button" class="w-8 h-8 rounded-lg border-2 border-brand-black bg-brand-white text-brand-black font-black cursor-pointer" aria-label="Close">×</button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto">
+        <p class="text-xs sm:text-sm text-neutral-600 font-medium" data-i18n="shareModalHint">已幫您整理好文字格式，可直接貼到 LINE、Discord 或其他聊天群組：</p>
+        <textarea
+          id="shareTextarea"
+          readonly
+          rows="10"
+          class="w-full p-3 rounded-xl border-2 border-brand-black bg-neutral-50 text-xs sm:text-sm font-medium leading-relaxed focus:outline-none resize-none"
+        ></textarea>
+        <button
+          id="copyShareBtn"
+          type="button"
+          class="neo-btn w-full py-3 rounded-xl bg-brand-green text-brand-white border-2 border-brand-black shadow-neo-sm font-black text-sm cursor-pointer"
+          data-i18n="btnCopyText"
+        >複製分享文字</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 3：通用防呆確認視窗（絕不使用 alert/confirm） ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-brand-black/55 backdrop-blur-[2px] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-pop w-full max-w-sm bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo-lg overflow-hidden">
+      <div id="confirmModalHeader" class="flex items-center justify-between px-4 py-3 bg-brand-orange text-brand-white border-b-2 border-brand-black">
+        <h3 id="confirmModalTitle" class="font-black text-base">確認操作</h3>
+        <button id="closeConfirmBtn" type="button" class="w-8 h-8 rounded-lg border-2 border-brand-black bg-brand-white text-brand-black font-black cursor-pointer" aria-label="Close">×</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p id="confirmModalMessage" class="text-sm leading-relaxed font-medium text-neutral-800 whitespace-pre-line"></p>
+        <div class="flex items-center justify-end gap-2.5 pt-1">
+          <button
+            id="confirmCancelBtn"
+            type="button"
+            class="px-4 py-2 rounded-xl border-2 border-brand-black bg-brand-white font-bold text-sm hover:bg-neutral-100 transition-colors cursor-pointer"
+          >取消</button>
+          <button
+            id="confirmOkBtn"
+            type="button"
+            class="neo-btn px-4 py-2 rounded-xl border-2 border-brand-black bg-brand-orange text-brand-white shadow-neo-sm font-black text-sm cursor-pointer"
+          >確定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 4：GitHub Pages 部署說明 ==================== -->
+  <div id="githubModal" class="fixed inset-0 z-50 hidden bg-brand-black/55 backdrop-blur-[2px] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="githubModalTitle">
+    <div class="modal-pop w-full max-w-md max-h-[90vh] flex flex-col bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo-lg overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 bg-brand-yellow border-b-2 border-brand-black">
+        <h3 id="githubModalTitle" class="font-black text-base" data-i18n="githubModalTitle">GitHub Pages 部署教學</h3>
+        <button id="closeGithubBtn" type="button" class="w-8 h-8 rounded-lg border-2 border-brand-black bg-brand-white font-black cursor-pointer" aria-label="Close">×</button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto">
+        <ol id="githubStepsList" class="space-y-2.5 text-sm leading-relaxed font-medium list-decimal list-inside"></ol>
+        <div id="githubTipText" class="p-3 rounded-xl bg-brand-sky/35 border-2 border-brand-black text-xs sm:text-sm font-bold leading-relaxed"></div>
+        <button
+          id="okGithubBtn"
+          type="button"
+          class="neo-btn w-full py-2.5 rounded-xl bg-brand-purple text-brand-white border-2 border-brand-black shadow-neo-sm font-black text-sm cursor-pointer"
+          data-i18n="btnClose"
+        >知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 5：支出圖片燈箱檢視 ==================== -->
+  <div id="imageLightboxModal" class="fixed inset-0 z-50 hidden bg-brand-black/75 backdrop-blur-[2px] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <div class="modal-pop w-full max-w-2xl max-h-[92vh] flex flex-col bg-brand-white border-2 border-brand-black rounded-2xl shadow-neo-lg overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 bg-brand-pink border-b-2 border-brand-black gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <h3 id="lightboxTitle" class="font-black text-sm sm:text-base truncate" data-i18n="lightboxTitle">支出圖片預覽</h3>
+          <span id="lightboxCounter" class="px-2 py-0.5 rounded-full bg-brand-white border border-brand-black text-xs font-black whitespace-nowrap">1 / 1</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="lightboxDeleteBtn" type="button" class="px-2.5 py-1 rounded-lg border-2 border-brand-black bg-brand-orange text-brand-white text-xs font-bold hover:opacity-90 cursor-pointer" data-i18n="lightboxDelete">刪除圖片</button>
+          <button id="closeLightboxBtn" type="button" class="w-8 h-8 rounded-lg border-2 border-brand-black bg-brand-white font-black hover:bg-neutral-100 cursor-pointer" aria-label="Close">×</button>
+        </div>
+      </div>
+
+      <div class="relative bg-neutral-100 flex items-center justify-center min-h-[240px] max-h-[60vh] overflow-hidden p-2">
+        <img id="lightboxImg" src="" alt="" class="max-w-full max-h-[56vh] object-contain rounded-xl border-2 border-brand-black bg-brand-white" />
+        <button id="lightboxPrevBtn" type="button" class="hidden absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full border-2 border-brand-black bg-brand-white/95 font-black text-lg shadow-neo-sm hover:bg-brand-yellow cursor-pointer" aria-label="Previous image">‹</button>
+        <button id="lightboxNextBtn" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full border-2 border-brand-black bg-brand-white/95 font-black text-lg shadow-neo-sm hover:bg-brand-yellow cursor-pointer" aria-label="Next image">›</button>
+      </div>
+
+      <div id="lightboxCaption" class="p-4 border-t-2 border-brand-black bg-brand-white space-y-1 text-xs sm:text-sm"></div>
+    </div>
+  </div>
+
+  <!-- ==================== Toast 通知元件 ==================== -->
+  <div
+    id="toast"
+    class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-full border-2 border-brand-black shadow-neo font-bold text-sm max-w-[90vw] text-center"
+    role="status"
+    aria-live="polite"
+  ></div>
+
+  <!-- ==================== 主應用程式 JavaScript ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -------------------- 常數與設定 --------------------
+      const STORAGE_KEY = 'tripsplit_state_v1';
+      const MIN_MEMBERS = 2;
+      const MAX_MEMBERS = 20;
+      const MAX_IMAGES_PER_EXPENSE = 4;
+      const IMAGE_FALLBACK_URL = 'https://placehold.co/600x400/FFFF33/000000?text=Image+Unavailable';
+
+      // 分類配色設定（使用指定色票）
+      const CATEGORY_META = {
+        food: { key: 'catFood', bg: 'bg-brand-orange', text: 'text-brand-white' },
+        transport: { key: 'catTransport', bg: 'bg-brand-sky', text: 'text-brand-black' },
+        lodging: { key: 'catLodging', bg: 'bg-brand-purple', text: 'text-brand-white' },
+        fun: { key: 'catFun', bg: 'bg-brand-pink', text: 'text-brand-black' },
+        other: { key: 'catOther', bg: 'bg-brand-yellow', text: 'text-brand-black' },
+      };
+      const CATEGORY_ORDER = ['food', 'transport', 'lodging', 'fun', 'other'];
+
+      // 旅伴標籤輪替色彩
+      const MEMBER_COLORS = [
+        'bg-brand-sky text-brand-black',
+        'bg-brand-pink text-brand-black',
+        'bg-brand-yellow text-brand-black',
+        'bg-brand-green text-brand-white',
+        'bg-brand-orange text-brand-white',
+        'bg-brand-purple text-brand-white',
+      ];
+
+      // -------------------- 中英雙語字典 --------------------
+      const I18N = {
+        zh: {
+          brandName: '出遊分帳計算機',
+          navCalc: '開始記帳',
+          navExpenses: '花費明細',
+          navSettlement: '結算結果',
+          navFaq: '常見問題',
+          langSwitchTo: 'EN',
+          heroBadge: '專為朋友出遊、團購聚餐打造的極簡分帳工具',
+          heroTitle: '出遊不再算到頭昏，自動算清誰該給誰多少錢',
+          heroSubtitle: '支援同行人數調整、內建加減乘除計算機、CSV 上傳與收支不等防呆提醒。一秒產出最少轉帳次數的結算清單，直接複製分享到群組！',
+          heroCtaStart: '立即開始記帳',
+          heroCardTitle: '目前旅程即時總覽',
+          loadSample: '載入範例資料',
+          uploadCsv: 'CSV 上傳',
+          downloadCsvTemplate: '下載範本',
+          statusBalanced: '收支平衡',
+          statusUnbalanced: '金額不等',
+          statusEmpty: '尚無資料',
+          statTotalExpense: '總花費金額',
+          statPeopleCount: '同行人數',
+          statExpenseRecords: '花費筆數',
+          statTransferCount: '需轉帳次數',
+          stepBadge1: 'STEP 1 & 2',
+          stepBadge2: 'EXPENSES',
+          stepBadge3: 'SETTLEMENT',
+          calcSectionTitle: '設定人數與輸入花費',
+          travelersTitle: '同行人數與旅伴名稱',
+          travelersHint: '調整人數或直接點擊欄位修改姓名，系統將自動同步付款人與分攤選項。',
+          peopleCountLabel: '同行人數',
+          defaultMemberPrefix: '旅伴',
+          addExpenseTitle: '新增一筆花費',
+          editExpenseTitle: '編輯花費項目',
+          editingModeBadge: '編輯模式',
+          fieldItem: '項目／名稱',
+          fieldItemPlaceholder: '例如：高鐵票、晚餐熱炒（含飲料）',
+          fieldAmount: '花費金額',
+          openCalculator: '開啟計算機',
+          calcBtnShort: '計算機',
+          fieldPayer: '付款人',
+          fieldCategory: '分類',
+          fieldDate: '日期選擇',
+          fieldNote: '詳細備註（選填）',
+          fieldNotePlaceholder: '例如：刷卡回饋後實付、小明不喝酒未分攤',
+          splitModeLabel: '分攤方式',
+          splitModeEqual: '平均分攤',
+          splitModeCustom: '自訂金額',
+          splitEqualHint: '點擊選擇參與這筆花費的旅伴（預設全員平分）',
+          splitCustomHint: '手動填入每人應分攤金額；若加總不等於總花費，系統將跳出友善提醒。',
+          selectAll: '全選',
+          autoEqualFill: '自動帶入均分',
+          equalPreviewPrefix: '每人約',
+          equalPreviewNone: '請至少選擇 1 位參與者',
+          customSumLabel: '目前已分攤加總',
+          customMatched: '金額一致',
+          customDiffOver: '超出總額',
+          customDiffShort: '尚差金額',
+          btnAddExpense: '加入這筆花費',
+          btnUpdateExpense: '儲存修改',
+          btnCancelEdit: '取消編輯',
+          btnClose: '知道了',
+          expensesTitle: '花費明細與分類篩選',
+          sortLabel: '排序：',
+          sortDateDesc: '日期新到舊',
+          sortDateAsc: '日期舊到新',
+          sortAmountDesc: '金額高到低',
+          filteredSubtotal: '篩選小計',
+          catAll: '全部',
+          catFood: '餐飲',
+          catTransport: '交通',
+          catLodging: '住宿',
+          catFun: '娛樂',
+          catOther: '購物／其他',
+          emptyExpensesTitle: '目前還沒有任何花費紀錄',
+          emptyExpensesDesc: '在上方輸入第一筆開銷，或點擊「載入範例資料」快速體驗！',
+          emptyFilteredTitle: '此分類目前沒有花費項目',
+          emptyFilteredDesc: '可點選其他分類按鈕或切回「全部」查看。',
+          paidByLabel: '付款',
+          splitAmongLabel: '分攤',
+          peopleUnit: '人',
+          customTag: '自訂分攤',
+          unbalancedTag: '收支不等',
+          btnEdit: '編輯',
+          btnDelete: '刪除',
+          settlementTitle: '自動結算結果：誰該給誰多少錢',
+          btnShare: '一鍵分享',
+          btnExportCsv: '匯出 CSV',
+          btnReset: '刪除／重置',
+          sumTotalPaid: '實付總金額',
+          sumTotalAllocated: '分攤應收總額',
+          sumPerPersonAvg: '每人平均花費',
+          sumBalanceDiff: '收支差額',
+          alertEmptyTitle: '準備好開始分帳囉！',
+          alertEmptyDesc: '只要新增一筆花費（或點選「載入範例資料」），系統就會自動幫大家算清最少轉帳次數。',
+          alertBalancedTitle: '太棒了！金額收支完全平衡',
+          alertBalancedDesc: '總實付金額與分攤總額完全相符，可以安心照下方清單轉帳結算。',
+          alertUnbalancedTitle: '友善提醒：目前金額收支不相等！',
+          alertUnbalancedDesc: '實付總額與分攤總額相差 {diff}（共有 {count} 筆明細不平衡），建議點選下方標示「收支不等」的項目修正後再結算。',
+          transferPlanTitle: '最少轉帳次數建議',
+          transferCountSuffix: '筆轉帳',
+          transferEmpty: '目前沒有需要轉帳的項目。',
+          transferUnbalancedNote: '提醒：因有收支不等項目，以下先依已填寫的分攤金額試算。',
+          transferGives: '轉給',
+          markSettled: '已結清',
+          memberLedgerTitle: '每位旅伴收支明細',
+          memberLedgerLegend: '＋應收 / −應付',
+          ledgerPaid: '已付',
+          ledgerOwed: '應付',
+          ledgerEven: '兩清',
+          ledgerReceive: '應收回',
+          ledgerPay: '應給付',
+          faqTitle: '常見問題',
+          faqQ1: '1. 有人中途才加入或部分花費不參與（例如不喝酒），怎麼分帳？',
+          faqA1: '在新增花費的「分攤方式」區塊中，只要在「平均分攤」模式下點選取消沒有參與的旅伴即可；若需要每個人分攤不同金額（例如各自點餐），則切換至「自訂金額」手動填寫。系統在加總不等於總花費時會自動跳出提醒，避免算錯！',
+          faqQ2: '2. CSV 上傳需要什麼格式？有提供範本下載嗎？',
+          faqA2: '只要點擊輸入區右上方的「下載範本」即可取得標準 UTF-8 CSV 檔案。欄位支援「項目、金額、付款人、分類、日期、備註、參與者（以分號 ; 分隔）」。匯入時若遇到尚未在名單上的付款人，系統會自動新增並重新計算結算清單。',
+          faqQ3: '3. 為什麼結算建議跟大家各自兩兩互算的轉帳次數不一樣？',
+          faqA3: '本網站採用「最少轉帳次數演算法」：先統整每個人整趟旅程的「實付 − 應付淨額」，再讓應付最多的人優先轉給應收最多的人，最終每位旅伴拿到的淨額完全相同，但轉帳次數大幅減少，也不用再你還我、我還他轉來轉去！',
+          footerCopy: '出遊分帳計算機 TripSplit · 資料僅儲存於您的瀏覽器本機',
+          footerDeployBtn: 'GitHub Pages 部署說明',
+          calcTitle: '花費計算機',
+          calcApply: '帶入花費金額',
+          calcErrDivZero: '不能除以 0 喔！',
+          calcErrInvalid: '算式格式不正確，請再檢查一下',
+          calcErrNegative: '帶入金額需大於 0',
+          shareModalTitle: '一鍵分享結算清單',
+          shareModalHint: '已幫您整理好文字格式，可直接貼到 LINE、Discord 或其他聊天群組：',
+          btnCopyText: '複製分享文字',
+          githubModalTitle: 'GitHub Pages 部署教學',
+          githubSteps: [
+            '登入 GitHub，建立一個全新的 Public Repository（例如 tripsplit）。',
+            '將這個單一 HTML 檔案命名為 index.html，點選 Add file → Upload files 上傳並 Commit。',
+            '前往儲存庫的 Settings → 左側欄 Pages。',
+            'Source 選 Deploy from a branch，Branch 選 main 與 /(root)，按 Save。',
+            '等待約 1 分鐘後即可開啟 https://你的帳號.github.io/tripsplit/ 分享給同行朋友。',
+          ],
+          githubTip: '小提醒：檔名一定要全小寫命名為 index.html，GitHub Pages 才會正確載入首頁！',
+          warnMissingItem: '請輸入花費「項目／名稱」，方便大家對帳。',
+          warnInvalidAmount: '請輸入大於 0 的花費金額（也可以使用旁邊的計算機幫忙算喔）。',
+          warnNoParticipant: '平均分攤請至少選擇 1 位參與這筆花費的旅伴。',
+          warnCustomMismatchTitle: '友善提醒：金額收支不相等',
+          warnCustomMismatchBody: '這筆「{item}」總花費為 {total}，但自訂分攤加總為 {sum}（相差 {diff}）。\n\n您可以先返回修改，或仍儲存並於結算區標記提醒。',
+          btnBackFix: '返回修改',
+          btnSaveAnyway: '仍要儲存並標記',
+          confirmDeleteTitle: '刪除花費確認',
+          confirmDeleteBody: '確定要刪除「{item}」（{amount}）嗎？刪除後會立即重新計算分帳。',
+          confirmResetTitle: '刪除／重置所有資料',
+          confirmResetBody: '這將會清空目前所有花費明細，並將同行人數重設為預設值。確定要繼續嗎？',
+          confirmDeleteBtn: '確認刪除',
+          confirmResetBtn: '確認重置',
+          cancelBtn: '取消',
+          toastAdded: '已新增花費並自動更新結算！',
+          toastUpdated: '已儲存修改並更新結算！',
+          toastDeleted: '已刪除該筆花費',
+          toastReset: '已清空重置，可以開始新的旅程分帳！',
+          toastSampleLoaded: '已載入 2 天 1 夜範例旅程資料！',
+          toastCopied: '已複製分享文字，快去貼到群組吧！',
+          toastCopyFallback: '請手動選取文字並按 Ctrl+C（手機長按）複製',
+          toastCsvEmpty: '目前沒有花費資料可以匯出喔',
+          toastCsvExported: 'CSV 檔案已開始下載！',
+          toastTemplateDownloaded: 'CSV 範本已下載，填寫後即可上傳',
+          toastCsvSuccess: '成功匯入 {count} 筆花費！',
+          toastCsvWithWarn: '成功匯入 {count} 筆（略過 {skipped} 筆異常列），其中 {unbal} 筆收支不等請留意',
+          toastCsvInvalid: 'CSV 中找不到有效的花費資料，請先下載範本確認欄位格式',
+          toastNoShareData: '還沒有花費資料可以分享，先新增一筆或載入範例吧！',
+          toastCalcApplied: '已將 {val} 帶入花費金額',
+          toastCannotRemoveMember: '「{name}」已有相關花費紀錄，請先刪除或更改該筆花費後再減少人數',
+          toastMaxMembers: '最多支援 20 位同行旅伴',
+          toastMinMembers: '最少需要 2 位同行旅伴才能分帳',
+          fieldImages: '支出圖片／收據（選填，最多 4 張）',
+          fieldImagesHint: '支援手機拍照、本機圖片上傳（自動壓縮）或貼上圖片網址',
+          btnUploadImage: '上傳圖片',
+          imageUrlPlaceholder: '或貼上圖片網址（https://...）',
+          btnAddImageUrl: '加入',
+          viewModeLabel: '檢視：',
+          viewModeBoth: '全部（文字＋圖片）',
+          viewModeText: '文字明細',
+          viewModeImage: '圖片明細',
+          btnQuickAddImage: '＋ 圖片',
+          textDetailsHeading: '文字明細',
+          imageDetailsHeading: '支出圖片',
+          imageCountBadge: '張圖',
+          noImageYet: '尚未新增圖片',
+          noImageUploadHint: '點擊這裡上傳收據或支出照片',
+          lightboxTitle: '支出圖片預覽',
+          lightboxDelete: '刪除圖片',
+          confirmDeleteImageTitle: '刪除圖片確認',
+          confirmDeleteImageBody: '確定要刪除這張支出圖片嗎？文字花費明細將會保留。',
+          toastImageAdded: '已加入 {count} 張圖片！',
+          toastImageDeleted: '已刪除該張圖片',
+          toastImageLimit: '每筆花費最多可新增 {max} 張圖片',
+          toastImageInvalidType: '請選擇圖片格式檔案（JPG、PNG、WebP 等）',
+          toastImageInvalidUrl: '請輸入正確的圖片網址（須以 https:// 或 http:// 開頭）',
+          toastImageReadError: '讀取圖片失敗，請重新選擇其他檔案',
+          toastStorageFull: '瀏覽器本機儲存空間已滿，圖片僅於本次開啟暫存，建議減少張數或改用圖片網址',
+          csvImageCountCol: '圖片數量',
+        },
+        en: {
+          brandName: 'TripSplit',
+          navCalc: 'Add Expense',
+          navExpenses: 'Expenses',
+          navSettlement: 'Settlement',
+          navFaq: 'FAQ',
+          langSwitchTo: '中文',
+          heroBadge: 'Minimalist bill-splitting tool for group trips & dinners',
+          heroTitle: 'Stop guessing who owes whom after every trip',
+          heroSubtitle: 'Adjust travelers, calculate expenses with the built-in calculator, import CSV files, and get instant imbalance warnings with minimized transfer steps.',
+          heroCtaStart: 'Start Splitting',
+          heroCardTitle: 'Trip Live Snapshot',
+          loadSample: 'Load Sample Data',
+          uploadCsv: 'Upload CSV',
+          downloadCsvTemplate: 'Template',
+          statusBalanced: 'Balanced',
+          statusUnbalanced: 'Unbalanced',
+          statusEmpty: 'No Data',
+          statTotalExpense: 'Total Spent',
+          statPeopleCount: 'Travelers',
+          statExpenseRecords: 'Records',
+          statTransferCount: 'Transfers',
+          stepBadge1: 'STEP 1 & 2',
+          stepBadge2: 'EXPENSES',
+          stepBadge3: 'SETTLEMENT',
+          calcSectionTitle: 'Travelers & Expenses',
+          travelersTitle: 'Group Size & Names',
+          travelersHint: 'Change group size or edit names directly. Payers and split options update automatically.',
+          peopleCountLabel: 'Travelers',
+          defaultMemberPrefix: 'Friend',
+          addExpenseTitle: 'Add an Expense',
+          editExpenseTitle: 'Edit Expense',
+          editingModeBadge: 'Editing',
+          fieldItem: 'Item / Title',
+          fieldItemPlaceholder: 'e.g. Train tickets, Group dinner',
+          fieldAmount: 'Amount',
+          openCalculator: 'Open calculator',
+          calcBtnShort: 'Calc',
+          fieldPayer: 'Paid by',
+          fieldCategory: 'Category',
+          fieldDate: 'Date',
+          fieldNote: 'Note (Optional)',
+          fieldNotePlaceholder: 'e.g. 3% cashback applied, Alex skipped drinks',
+          splitModeLabel: 'Split Method',
+          splitModeEqual: 'Equal Split',
+          splitModeCustom: 'Custom Amounts',
+          splitEqualHint: 'Tap travelers who participated in this expense (all selected by default).',
+          splitCustomHint: 'Enter exact shares. A friendly alert appears if the sum differs from the total.',
+          selectAll: 'Select All',
+          autoEqualFill: 'Auto-fill Equal',
+          equalPreviewPrefix: 'Each ~',
+          equalPreviewNone: 'Select at least 1 participant',
+          customSumLabel: 'Custom Sum',
+          customMatched: 'Matches total',
+          customDiffOver: 'Over by',
+          customDiffShort: 'Short by',
+          btnAddExpense: 'Add Expense',
+          btnUpdateExpense: 'Save Changes',
+          btnCancelEdit: 'Cancel Edit',
+          btnClose: 'Got it',
+          expensesTitle: 'Expense List & Filters',
+          sortLabel: 'Sort:',
+          sortDateDesc: 'Newest First',
+          sortDateAsc: 'Oldest First',
+          sortAmountDesc: 'Highest Amount',
+          filteredSubtotal: 'Subtotal',
+          catAll: 'All',
+          catFood: 'Food',
+          catTransport: 'Transport',
+          catLodging: 'Lodging',
+          catFun: 'Fun',
+          catOther: 'Shopping/Other',
+          emptyExpensesTitle: 'No expenses yet',
+          emptyExpensesDesc: 'Add your first expense above or click "Load Sample Data" to try it out!',
+          emptyFilteredTitle: 'No expenses in this category',
+          emptyFilteredDesc: 'Switch to another filter or click "All" to view everything.',
+          paidByLabel: 'Paid by',
+          splitAmongLabel: 'Split',
+          peopleUnit: '',
+          customTag: 'Custom',
+          unbalancedTag: 'Unbalanced',
+          btnEdit: 'Edit',
+          btnDelete: 'Delete',
+          settlementTitle: 'Settlement: Who Owes Whom',
+          btnShare: 'Share Summary',
+          btnExportCsv: 'Export CSV',
+          btnReset: 'Delete / Reset',
+          sumTotalPaid: 'Total Paid',
+          sumTotalAllocated: 'Total Allocated',
+          sumPerPersonAvg: 'Avg per Person',
+          sumBalanceDiff: 'Difference',
+          alertEmptyTitle: 'Ready to split!',
+          alertEmptyDesc: 'Add at least one expense (or load sample data) to automatically compute minimized transfers.',
+          alertBalancedTitle: 'Perfectly balanced!',
+          alertBalancedDesc: 'Total paid matches total allocated shares. Follow the transfers below to settle up.',
+          alertUnbalancedTitle: 'Heads up: Totals do not match!',
+          alertUnbalancedDesc: 'Total paid and allocated shares differ by {diff} ({count} unbalanced record(s)). Please edit the flagged expenses before settling.',
+          transferPlanTitle: 'Minimized Transfer Plan',
+          transferCountSuffix: 'transfers',
+          transferEmpty: 'No transfers needed.',
+          transferUnbalancedNote: 'Note: Calculated from currently entered shares while unbalanced items exist.',
+          transferGives: 'pays',
+          markSettled: 'Settled',
+          memberLedgerTitle: 'Per-Person Breakdown',
+          memberLedgerLegend: '+To Receive / −To Pay',
+          ledgerPaid: 'Paid',
+          ledgerOwed: 'Share',
+          ledgerEven: 'Settled',
+          ledgerReceive: 'Gets back',
+          ledgerPay: 'Owes',
+          faqTitle: 'Frequently Asked Questions',
+          faqQ1: '1. How do I split an expense if someone skipped it or paid a different share?',
+          faqA1: 'Under "Equal Split", tap to uncheck anyone who did not join that expense. For unequal shares (e.g., individual dishes), switch to "Custom Amounts". You will get an instant warning if shares do not add up to the total.',
+          faqQ2: '2. What format is required for CSV upload?',
+          faqA2: 'Click "Template" next to the Upload CSV button to download a UTF-8 sample file. Supported columns: Item, Amount, Payer, Category, Date, Note, Participants (separated by semicolons ;). New payer names are added automatically.',
+          faqQ3: '3. Why are there fewer transfers than settling pairwise?',
+          faqA3: 'TripSplit computes each traveler\'s net balance (Paid − Share) and matches the biggest debtor with the biggest creditor. Everyone ends up with the exact same net balance, with far fewer transfers.',
+          footerCopy: 'TripSplit · All data stays locally in your browser',
+          footerDeployBtn: 'GitHub Pages Guide',
+          calcTitle: 'Expense Calculator',
+          calcApply: 'Use Amount',
+          calcErrDivZero: 'Cannot divide by 0',
+          calcErrInvalid: 'Invalid expression',
+          calcErrNegative: 'Amount must be greater than 0',
+          shareModalTitle: 'Share Settlement Summary',
+          shareModalHint: 'Formatted cleanly for LINE, Discord, WhatsApp, or group chats:',
+          btnCopyText: 'Copy Text',
+          githubModalTitle: 'How to Deploy on GitHub Pages',
+          githubSteps: [
+            'Sign in to GitHub and create a new Public repository (e.g., tripsplit).',
+            'Rename this single HTML file to index.html, upload it via "Add file" → "Upload files", and commit.',
+            'Open repository "Settings" → "Pages" in the left sidebar.',
+            'Under Source choose "Deploy from a branch", select "main" and "/(root)", then click Save.',
+            'Wait about 1 minute and visit https://your-username.github.io/tripsplit/.',
+          ],
+          githubTip: 'Tip: Name the file exactly index.html (all lowercase) so GitHub Pages serves it as your homepage.',
+          warnMissingItem: 'Please enter an item name or title.',
+          warnInvalidAmount: 'Please enter an amount greater than 0 (or use the calculator).',
+          warnNoParticipant: 'Please select at least 1 participant for equal split.',
+          warnCustomMismatchTitle: 'Unbalanced Split Warning',
+          warnCustomMismatchBody: '"{item}" has a total of {total}, but custom shares add up to {sum} (off by {diff}).\n\nGo back to fix it, or save anyway and flag it in Settlement.',
+          btnBackFix: 'Go Back & Fix',
+          btnSaveAnyway: 'Save & Flag',
+          confirmDeleteTitle: 'Delete Expense',
+          confirmDeleteBody: 'Delete "{item}" ({amount})? Settlements will recalculate immediately.',
+          confirmResetTitle: 'Delete / Reset All Data',
+          confirmResetBody: 'This clears all expenses and resets the traveler list to defaults. Continue?',
+          confirmDeleteBtn: 'Delete',
+          confirmResetBtn: 'Reset All',
+          cancelBtn: 'Cancel',
+          toastAdded: 'Expense added and settlement updated!',
+          toastUpdated: 'Expense updated!',
+          toastDeleted: 'Expense deleted',
+          toastReset: 'All data cleared. Ready for a new trip!',
+          toastSampleLoaded: 'Sample 2-day trip data loaded!',
+          toastCopied: 'Copied to clipboard!',
+          toastCopyFallback: 'Please copy the text manually (Ctrl+C / long press).',
+          toastCsvEmpty: 'No expenses to export yet.',
+          toastCsvExported: 'CSV exported!',
+          toastTemplateDownloaded: 'CSV template downloaded!',
+          toastCsvSuccess: 'Imported {count} expense(s)!',
+          toastCsvWithWarn: 'Imported {count} ({skipped} skipped). {unbal} record(s) are unbalanced.',
+          toastCsvInvalid: 'No valid rows found. Please check the CSV template format.',
+          toastNoShareData: 'No expenses yet. Add one or load sample data first!',
+          toastCalcApplied: 'Applied {val} to amount field',
+          toastCannotRemoveMember: '"{name}" has existing records. Delete related expenses first.',
+          toastMaxMembers: 'Maximum 20 travelers supported.',
+          toastMinMembers: 'At least 2 travelers are required.',
+          fieldImages: 'Expense Photos / Receipts (Optional, up to 4)',
+          fieldImagesHint: 'Upload from device (auto-compressed) or paste an image URL',
+          btnUploadImage: 'Upload Image',
+          imageUrlPlaceholder: 'Or paste image URL (https://...)',
+          btnAddImageUrl: 'Add',
+          viewModeLabel: 'View:',
+          viewModeBoth: 'All (Text + Images)',
+          viewModeText: 'Text Details',
+          viewModeImage: 'Image Details',
+          btnQuickAddImage: '+ Image',
+          textDetailsHeading: 'Text Details',
+          imageDetailsHeading: 'Attached Images',
+          imageCountBadge: 'photo(s)',
+          noImageYet: 'No images yet',
+          noImageUploadHint: 'Tap to upload a receipt or item photo',
+          lightboxTitle: 'Image Preview',
+          lightboxDelete: 'Delete Image',
+          confirmDeleteImageTitle: 'Delete Image',
+          confirmDeleteImageBody: 'Remove this photo? The expense text record will be kept.',
+          toastImageAdded: 'Added {count} image(s)!',
+          toastImageDeleted: 'Image removed',
+          toastImageLimit: 'Up to {max} images per expense.',
+          toastImageInvalidType: 'Please select valid image files (JPG, PNG, WebP, etc.).',
+          toastImageInvalidUrl: 'Please enter a valid URL starting with https:// or http://',
+          toastImageReadError: 'Failed to read image. Please try another file.',
+          toastStorageFull: 'Browser storage is full. Images remain available for this session only.',
+          csvImageCountCol: 'Image Count',
+        },
+      };
+
+      // -------------------- 應用程式狀態 --------------------
+      let state = {
+        lang: 'zh',
+        members: [],
+        expenses: [],
+        settledKeys: [], // 記錄已標記結清的轉帳簽章
+        activeCategory: 'all',
+        sortBy: 'dateDesc',
+        viewMode: 'both', // 'both' | 'text' | 'image'
+      };
+
+      // 表單暫存 UI 狀態（不寫入 localStorage）
+      let editingExpenseId = null;
+      let splitMode = 'equal'; // 'equal' | 'custom'
+      let selectedEqualIds = new Set();
+      let customDraft = {}; // { memberId: string }
+      let formImages = []; // [{ id, src, name }]
+      let quickUploadExpenseId = null;
+      let lightboxState = { expenseId: null, index: 0 };
+      let confirmCallback = null;
+      let toastTimer = null;
+
+      // 計算機暫存狀態
+      let calcExpr = '';
+      let calcEvaluated = false;
+
+      // -------------------- 通用工具函式 --------------------
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      function t(key, vars) {
+        const dict = I18N[state.lang] || I18N.zh;
+        let text = dict[key] !== undefined ? dict[key] : I18N.zh[key] || key;
+        if (vars && typeof text === 'string') {
+          Object.keys(vars).forEach((k) => {
+            text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(vars[k]));
+          });
+        }
+        return text;
+      }
+
+      function uid(prefix) {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // 以整數「分」運算避免浮點誤差
+      function toCents(amount) {
+        const num = Number(amount);
+        if (!Number.isFinite(num)) return 0;
+        return Math.round(num * 100);
+      }
+
+      function formatMoneyFromCents(cents) {
+        const rounded = Math.round(cents || 0);
+        const sign = rounded < 0 ? '-' : '';
+        const abs = Math.abs(rounded) / 100;
+        const hasDecimal = Math.abs(rounded) % 100 !== 0;
+        return `${sign}$${abs.toLocaleString('en-US', {
+          minimumFractionDigits: hasDecimal ? 2 : 0,
+          maximumFractionDigits: 2,
+        })}`;
+      }
+
+      function getTodayString() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function createDefaultMembers(count, lang) {
+        const namesZh = ['小明', '小華', '阿哲', '美美'];
+        const namesEn = ['Alex', 'Mia', 'Leo', 'Chloe'];
+        const preset = lang === 'en' ? namesEn : namesZh;
+        const prefix = (I18N[lang] || I18N.zh).defaultMemberPrefix;
+        const list = [];
+        for (let i = 0; i < count; i++) {
+          list.push({
+            id: `m_${i + 1}`,
+            name: preset[i] || `${prefix} ${i + 1}`,
+          });
+        }
+        return list;
+      }
+
+      function getMemberById(id) {
+        return state.members.find((m) => m.id === id) || null;
+      }
+
+      function getMemberIndex(id) {
+        return state.members.findIndex((m) => m.id === id);
+      }
+
+      function getMemberName(id) {
+        const m = getMemberById(id);
+        return m ? m.name : '—';
+      }
+
+      function getCategoryLabel(cat) {
+        const meta = CATEGORY_META[cat] || CATEGORY_META.other;
+        return t(meta.key);
+      }
+
+      function showToast(message, type = 'info') {
+        const el = $('toast');
+        if (!el) return;
+        const colorClass =
+          type === 'success'
+            ? 'bg-brand-green text-brand-white'
+            : type === 'warning'
+            ? 'bg-brand-orange text-brand-white'
+            : 'bg-brand-yellow text-brand-black';
+        el.className = `fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-full border-2 border-brand-black shadow-neo font-bold text-sm max-w-[90vw] text-center toast-animate ${colorClass}`;
+        el.textContent = message;
+        el.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 2800);
+      }
+
+      function showFormWarning(message) {
+        const box = $('formWarningBox');
+        if (!message) {
+          box.classList.add('hidden');
+          $('formWarningText').textContent = '';
+          return;
+        }
+        $('formWarningText').textContent = message;
+        box.classList.remove('hidden');
+      }
+
+      // -------------------- localStorage 保存與讀取 --------------------
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          return true;
+        } catch (err) {
+          // 儲存空間滿（例如大量高解析圖片）時跳出友善提醒
+          if (err && (err.name === 'QuotaExceededError' || err.code === 22)) {
+            showToast(t('toastStorageFull'), 'warning');
+          }
+          return false;
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) throw new Error('empty');
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed.members) || parsed.members.length < MIN_MEMBERS) {
+            throw new Error('invalid members');
+          }
+          const validViews = ['both', 'text', 'image'];
+          state = {
+            lang: parsed.lang === 'en' ? 'en' : 'zh',
+            members: parsed.members.slice(0, MAX_MEMBERS),
+            expenses: Array.isArray(parsed.expenses)
+              ? parsed.expenses.map((exp) => ({
+                  ...exp,
+                  images: Array.isArray(exp.images) ? exp.images : [],
+                }))
+              : [],
+            settledKeys: Array.isArray(parsed.settledKeys) ? parsed.settledKeys : [],
+            activeCategory: parsed.activeCategory || 'all',
+            sortBy: parsed.sortBy || 'dateDesc',
+            viewMode: validViews.includes(parsed.viewMode) ? parsed.viewMode : 'both',
+          };
+        } catch (err) {
+          state = {
+            lang: 'zh',
+            members: createDefaultMembers(4, 'zh'),
+            expenses: [],
+            settledKeys: [],
+            activeCategory: 'all',
+            sortBy: 'dateDesc',
+            viewMode: 'both',
+          };
+        }
+        selectedEqualIds = new Set(state.members.map((m) => m.id));
+      }
+
+      // -------------------- 圖片處理工具函式（安全驗證與 Canvas 自動壓縮） --------------------
+      function isSafeImageSrc(src) {
+        const s = String(src || '').trim();
+        return /^https?:\/\//i.test(s) || /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(s);
+      }
+
+      function compressImageFile(file, maxDim = 960, quality = 0.72) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('read_failed'));
+          reader.onload = () => {
+            const rawDataUrl = String(reader.result || '');
+            const img = new Image();
+            img.onerror = () => reject(new Error('decode_failed'));
+            img.onload = () => {
+              let width = img.naturalWidth || img.width;
+              let height = img.naturalHeight || img.height;
+              if (width > maxDim || height > maxDim) {
+                const ratio = Math.min(maxDim / width, maxDim / height);
+                width = Math.max(1, Math.round(width * ratio));
+                height = Math.max(1, Math.round(height * ratio));
+              }
+              try {
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                // 填白底避免透明 PNG 轉 JPEG 變黑
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, width, height);
+                ctx.drawImage(img, 0, 0, width, height);
+                const compressed = canvas.toDataURL('image/jpeg', quality);
+                resolve({
+                  id: uid('img'),
+                  src: compressed,
+                  name: file.name || 'receipt.jpg',
+                });
+              } catch (err) {
+                resolve({
+                  id: uid('img'),
+                  src: rawDataUrl,
+                  name: file.name || 'receipt.jpg',
+                });
+              }
+            };
+            img.src = rawDataUrl;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function processUploadedImages(fileList, existingCount, onDone) {
+        const files = Array.from(fileList || []);
+        if (files.length === 0) return;
+
+        const remaining = MAX_IMAGES_PER_EXPENSE - existingCount;
+        if (remaining <= 0) {
+          showToast(t('toastImageLimit', { max: MAX_IMAGES_PER_EXPENSE }), 'warning');
+          return;
+        }
+
+        const imageFiles = files.filter((f) => f.type && f.type.startsWith('image/'));
+        if (imageFiles.length === 0) {
+          showToast(t('toastImageInvalidType'), 'warning');
+          return;
+        }
+
+        const slice = imageFiles.slice(0, remaining);
+        if (imageFiles.length > remaining) {
+          showToast(t('toastImageLimit', { max: MAX_IMAGES_PER_EXPENSE }), 'warning');
+        }
+
+        const results = [];
+        for (const file of slice) {
+          try {
+            const compressed = await compressImageFile(file);
+            if (isSafeImageSrc(compressed.src)) {
+              results.push(compressed);
+            }
+          } catch (err) {
+            showToast(t('toastImageReadError'), 'warning');
+          }
+        }
+        if (results.length > 0 && typeof onDone === 'function') {
+          onDone(results);
+        }
+      }
+
+      function addImagesToExpense(expenseId, newImages) {
+        const exp = state.expenses.find((x) => x.id === expenseId);
+        if (!exp) return;
+        const current = Array.isArray(exp.images) ? exp.images : [];
+        const allowed = Math.max(0, MAX_IMAGES_PER_EXPENSE - current.length);
+        if (allowed <= 0) {
+          showToast(t('toastImageLimit', { max: MAX_IMAGES_PER_EXPENSE }), 'warning');
+          return;
+        }
+        exp.images = current.concat(newImages.slice(0, allowed));
+        saveState();
+        renderExpenses();
+        showToast(t('toastImageAdded', { count: Math.min(allowed, newImages.length) }), 'success');
+      }
+
+      function renderFormImages() {
+        const container = $('formImagePreviews');
+        if (!formImages.length) {
+          container.innerHTML = '';
+          container.classList.add('hidden');
+          return;
+        }
+        container.classList.remove('hidden');
+        container.innerHTML = formImages
+          .map(
+            (img, idx) => `
+            <div class="relative w-20 h-20 rounded-xl border-2 border-brand-black overflow-hidden bg-neutral-100 shadow-neo-sm group shrink-0">
+              <img
+                src="${escapeHtml(img.src)}"
+                alt="${escapeHtml(img.name || '')}"
+                onerror="this.onerror=null;this.src='${IMAGE_FALLBACK_URL}';"
+                class="w-full h-full object-cover"
+              />
+              <button
+                type="button"
+                data-remove-form-img="${idx}"
+                class="remove-form-img-btn absolute top-1 right-1 w-6 h-6 rounded-full bg-brand-orange text-brand-white border border-brand-black text-xs font-black flex items-center justify-center shadow-neo-sm cursor-pointer"
+                aria-label="Remove image"
+              >×</button>
+            </div>
+          `
+          )
+          .join('');
+
+        container.querySelectorAll('.remove-form-img-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = parseInt(btn.getAttribute('data-remove-form-img'), 10);
+            formImages.splice(idx, 1);
+            renderFormImages();
+          });
+        });
+      }
+
+      function openLightbox(expenseId, index = 0) {
+        const exp = state.expenses.find((x) => x.id === expenseId);
+        if (!exp || !Array.isArray(exp.images) || exp.images.length === 0) return;
+        lightboxState = {
+          expenseId,
+          index: Math.max(0, Math.min(index, exp.images.length - 1)),
+        };
+        renderLightbox();
+        $('imageLightboxModal').classList.remove('hidden');
+      }
+
+      function closeLightbox() {
+        $('imageLightboxModal').classList.add('hidden');
+        lightboxState = { expenseId: null, index: 0 };
+      }
+
+      function renderLightbox() {
+        const exp = state.expenses.find((x) => x.id === lightboxState.expenseId);
+        if (!exp || !Array.isArray(exp.images) || exp.images.length === 0) {
+          closeLightbox();
+          return;
+        }
+        const total = exp.images.length;
+        const idx = Math.max(0, Math.min(lightboxState.index, total - 1));
+        lightboxState.index = idx;
+        const currentImg = exp.images[idx];
+
+        $('lightboxTitle').textContent = exp.item;
+        $('lightboxCounter').textContent = `${idx + 1} / ${total}`;
+        const imgEl = $('lightboxImg');
+        imgEl.onerror = () => {
+          imgEl.onerror = null;
+          imgEl.src = IMAGE_FALLBACK_URL;
+        };
+        imgEl.src = isSafeImageSrc(currentImg.src) ? currentImg.src : IMAGE_FALLBACK_URL;
+        imgEl.alt = currentImg.name || exp.item;
+
+        $('lightboxPrevBtn').classList.toggle('hidden', total <= 1);
+        $('lightboxNextBtn').classList.toggle('hidden', total <= 1);
+
+        const meta = CATEGORY_META[exp.category] || CATEGORY_META.other;
+        $('lightboxCaption').innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md border border-brand-black text-[11px] font-bold ${meta.bg} ${meta.text}">${escapeHtml(getCategoryLabel(exp.category))}</span>
+              <span class="font-bold text-neutral-500">${escapeHtml(exp.date || '')}</span>
+              <span class="font-bold">${escapeHtml(t('paidByLabel'))}: ${escapeHtml(getMemberName(exp.payerId))}</span>
+            </div>
+            <span class="font-black text-base text-brand-purple">${formatMoneyFromCents(toCents(exp.amount))}</span>
+          </div>
+          ${exp.note ? `<p class="text-neutral-600 pt-1">${escapeHtml(exp.note)}</p>` : ''}
+        `;
+      }
+
+      // -------------------- 核心分帳計算引擎（最少轉帳次數演算法） --------------------
+      function computeExpenseShares(exp) {
+        const totalCents = toCents(exp.amount);
+        const shares = {};
+        state.members.forEach((m) => {
+          shares[m.id] = 0;
+        });
+
+        if (exp.splitMode === 'custom') {
+          const custom = exp.customSplits || {};
+          state.members.forEach((m) => {
+            const c = toCents(custom[m.id] || 0);
+            shares[m.id] = c > 0 ? c : 0;
+          });
+          return shares;
+        }
+
+        // 平均分攤：僅計入目前存在的參與者（若空則預設全員）
+        let participants = Array.isArray(exp.equalMemberIds)
+          ? exp.equalMemberIds.filter((id) => getMemberById(id))
+          : [];
+        if (participants.length === 0) {
+          participants = state.members.map((m) => m.id);
+        }
+        const count = participants.length;
+        if (count === 0) return shares;
+
+        const base = Math.floor(totalCents / count);
+        const remainder = totalCents - base * count;
+        participants.forEach((id, idx) => {
+          shares[id] = base + (idx < remainder ? 1 : 0);
+        });
+        return shares;
+      }
+
+      function computeSettlement() {
+        const paidCents = {};
+        const owedCents = {};
+        state.members.forEach((m) => {
+          paidCents[m.id] = 0;
+          owedCents[m.id] = 0;
+        });
+
+        let totalPaidCents = 0;
+        let totalAllocatedCents = 0;
+        const unbalancedIds = new Set();
+
+        state.expenses.forEach((exp) => {
+          const expCents = toCents(exp.amount);
+          totalPaidCents += expCents;
+          if (paidCents[exp.payerId] !== undefined) {
+            paidCents[exp.payerId] += expCents;
+          } else if (state.members[0]) {
+            paidCents[state.members[0].id] += expCents;
+          }
+
+          const shares = computeExpenseShares(exp);
+          let expAllocated = 0;
+          Object.keys(shares).forEach((id) => {
+            if (owedCents[id] !== undefined) {
+              owedCents[id] += shares[id];
+              expAllocated += shares[id];
+            }
+          });
+          totalAllocatedCents += expAllocated;
+
+          if (expAllocated !== expCents) {
+            unbalancedIds.add(exp.id);
+          }
+        });
+
+        const diffCents = totalPaidCents - totalAllocatedCents;
+
+        // 淨額計算（正值＝應收回，負值＝應給付）
+        const netCents = {};
+        const debtors = [];
+        const creditors = [];
+        state.members.forEach((m) => {
+          const net = paidCents[m.id] - owedCents[m.id];
+          netCents[m.id] = net;
+          if (net < 0) debtors.push({ id: m.id, amount: -net });
+          else if (net > 0) creditors.push({ id: m.id, amount: net });
+        });
+
+        // 貪婪配對法最小化轉帳次數
+        debtors.sort((a, b) => b.amount - a.amount);
+        creditors.sort((a, b) => b.amount - a.amount);
+
+        const transfers = [];
+        let di = 0;
+        let ci = 0;
+        while (di < debtors.length && ci < creditors.length) {
+          const d = debtors[di];
+          const c = creditors[ci];
+          const pay = Math.min(d.amount, c.amount);
+          if (pay > 0) {
+            transfers.push({
+              fromId: d.id,
+              toId: c.id,
+              cents: pay,
+              key: `${d.id}->${c.id}:${pay}`,
+            });
+          }
+          d.amount -= pay;
+          c.amount -= pay;
+          if (d.amount === 0) di++;
+          if (c.amount === 0) ci++;
+        }
+
+        return {
+          paidCents,
+          owedCents,
+          netCents,
+          totalPaidCents,
+          totalAllocatedCents,
+          diffCents,
+          unbalancedIds,
+          transfers,
+        };
+      }
+
+      // -------------------- 多語系套用 --------------------
+      function applyI18n() {
+        document.documentElement.lang = state.lang === 'en' ? 'en' : 'zh-Hant';
+        document.title = state.lang === 'en' ? 'TripSplit | Group Expense Calculator' : '出遊分帳計算機｜TripSplit';
+        $('langToggleLabel').textContent = t('langSwitchTo');
+
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          const value = t(key);
+          if (typeof value === 'string') el.textContent = value;
+        });
+
+        document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+          el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+        });
+
+        document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+          el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
+        });
+
+        // 編輯模式標題與按鈕文字需保留當前模式狀態
+        $('formModeTitle').textContent = editingExpenseId ? t('editExpenseTitle') : t('addExpenseTitle');
+        $('submitBtnLabel').textContent = editingExpenseId ? t('btnUpdateExpense') : t('btnAddExpense');
+
+        // 同步 GitHub 教學清單
+        const steps = I18N[state.lang].githubSteps || [];
+        $('githubStepsList').innerHTML = steps.map((s) => `<li>${escapeHtml(s)}</li>`).join('');
+        $('githubTipText').textContent = t('githubTip');
+      }
+
+      // -------------------- 畫面渲染函式 --------------------
+      function renderAll() {
+        applyI18n();
+        renderMembers();
+        renderFormSelectsAndSplits();
+        renderFormImages();
+        renderExpenses();
+        renderSettlement();
+      }
+
+      function renderMembers() {
+        $('travelerCountInput').value = state.members.length;
+        const grid = $('membersGrid');
+        grid.innerHTML = state.members
+          .map((m, idx) => {
+            const color = MEMBER_COLORS[idx % MEMBER_COLORS.length];
+            return `
+              <div class="flex items-center gap-2 p-2 rounded-xl border-2 border-brand-black bg-brand-white shadow-neo-sm min-w-0">
+                <span class="w-6 h-6 rounded-full border border-brand-black text-[11px] font-black flex items-center justify-center shrink-0 ${color}">${idx + 1}</span>
+                <input
+                  type="text"
+                  maxlength="20"
+                  data-member-id="${escapeHtml(m.id)}"
+                  value="${escapeHtml(m.name)}"
+                  class="member-name-input flex-1 min-w-0 text-sm font-bold bg-transparent focus:outline-none focus:bg-brand-yellow/40 rounded px-1"
+                  aria-label="Traveler ${idx + 1}"
+                />
+              </div>
+            `;
+          })
+          .join('');
+
+        grid.querySelectorAll('.member-name-input').forEach((input) => {
+          input.addEventListener('input', (e) => {
+            const id = e.target.getAttribute('data-member-id');
+            const target = getMemberById(id);
+            if (!target) return;
+            target.name = e.target.value.trim() || `${t('defaultMemberPrefix')} ${getMemberIndex(id) + 1}`;
+            saveState();
+            renderFormSelectsAndSplits();
+            renderExpenses();
+            renderSettlement();
+          });
+        });
+      }
+
+      function renderFormSelectsAndSplits() {
+        // 同步付款人下拉
+        const payerSel = $('payerSelect');
+        const prevPayer = payerSel.value;
+        payerSel.innerHTML = state.members
+          .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`)
+          .join('');
+        if (prevPayer && getMemberById(prevPayer)) {
+          payerSel.value = prevPayer;
+        }
+
+        // 同步分類下拉
+        const catSel = $('categorySelect');
+        const prevCat = catSel.value || 'food';
+        catSel.innerHTML = CATEGORY_ORDER.map(
+          (cat) => `<option value="${cat}">${escapeHtml(getCategoryLabel(cat))}</option>`
+        ).join('');
+        catSel.value = CATEGORY_ORDER.includes(prevCat) ? prevCat : 'food';
+
+        // 確保 selectedEqualIds 只包含有效旅伴
+        const validIds = new Set(state.members.map((m) => m.id));
+        selectedEqualIds = new Set([...selectedEqualIds].filter((id) => validIds.has(id)));
+        if (selectedEqualIds.size === 0 && !editingExpenseId) {
+          selectedEqualIds = new Set(validIds);
+        }
+
+        // 分攤模式頁籤樣式
+        const isEqual = splitMode === 'equal';
+        $('splitEqualTab').className = `px-3.5 py-1.5 text-xs sm:text-sm font-bold border-r-2 border-brand-black cursor-pointer ${isEqual ? 'bg-brand-sky' : 'bg-brand-white hover:bg-neutral-100'}`;
+        $('splitCustomTab').className = `px-3.5 py-1.5 text-xs sm:text-sm font-bold cursor-pointer ${!isEqual ? 'bg-brand-pink' : 'bg-brand-white hover:bg-neutral-100'}`;
+        $('equalSplitPanel').classList.toggle('hidden', !isEqual);
+        $('customSplitPanel').classList.toggle('hidden', isEqual);
+
+        // 平均分攤標籤按鈕
+        const chipsEl = $('equalSplitChips');
+        chipsEl.innerHTML = state.members
+          .map((m) => {
+            const active = selectedEqualIds.has(m.id);
+            return `
+              <button
+                type="button"
+                data-equal-id="${escapeHtml(m.id)}"
+                class="equal-chip px-3 py-1.5 rounded-full border-2 border-brand-black text-xs sm:text-sm font-bold transition-colors cursor-pointer ${active ? 'bg-brand-green text-brand-white shadow-neo-sm' : 'bg-brand-white text-neutral-500 hover:bg-neutral-100'}"
+                aria-pressed="${active ? 'true' : 'false'}"
+              >${active ? '✓ ' : ''}${escapeHtml(m.name)}</button>
+            `;
+          })
+          .join('');
+
+        chipsEl.querySelectorAll('.equal-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-equal-id');
+            if (selectedEqualIds.has(id)) selectedEqualIds.delete(id);
+            else selectedEqualIds.add(id);
+            renderFormSelectsAndSplits();
+          });
+        });
+
+        updateEqualPreview();
+
+        // 自訂金額輸入格
+        const customContainer = $('customSplitInputs');
+        customContainer.innerHTML = state.members
+          .map((m) => {
+            const val = customDraft[m.id] !== undefined ? customDraft[m.id] : '';
+            return `
+              <div class="p-2 rounded-xl border-2 border-brand-black bg-brand-white space-y-1 min-w-0">
+                <label class="block text-xs font-bold truncate">${escapeHtml(m.name)}</label>
+                <div class="relative">
+                  <span class="absolute left-2 top-1/2 -translate-y-1/2 text-xs font-black text-neutral-400">$</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    data-custom-id="${escapeHtml(m.id)}"
+                    value="${escapeHtml(val)}"
+                    placeholder="0"
+                    class="custom-split-input w-full pl-5 pr-2 py-1.5 rounded-lg border border-brand-black text-xs sm:text-sm font-black focus:outline-none focus:ring-2 focus:ring-brand-purple"
+                  />
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        customContainer.querySelectorAll('.custom-split-input').forEach((input) => {
+          input.addEventListener('input', (e) => {
+            customDraft[e.target.getAttribute('data-custom-id')] = e.target.value;
+            updateCustomDiffBar();
+          });
+        });
+
+        updateCustomDiffBar();
+      }
+
+      function updateEqualPreview() {
+        const previewEl = $('equalPreviewText');
+        if (!previewEl) return;
+        if (selectedEqualIds.size === 0) {
+          previewEl.textContent = t('equalPreviewNone');
+          previewEl.className = 'font-bold text-brand-orange';
+          return;
+        }
+        const amt = parseFloat($('amountInput').value);
+        if (!Number.isFinite(amt) || amt <= 0) {
+          previewEl.textContent = `${selectedEqualIds.size}${t('peopleUnit')}`;
+          previewEl.className = 'font-bold text-neutral-500';
+          return;
+        }
+        const perCents = Math.round(toCents(amt) / selectedEqualIds.size);
+        previewEl.textContent = `${t('equalPreviewPrefix')} ${formatMoneyFromCents(perCents)}`;
+        previewEl.className = 'font-bold text-brand-green';
+      }
+
+      function updateCustomDiffBar() {
+        const sumEl = $('customSumText');
+        const badgeEl = $('customDiffBadge');
+        const barEl = $('customDiffBar');
+        if (!sumEl || !badgeEl || !barEl) return;
+
+        const totalCents = toCents(parseFloat($('amountInput').value) || 0);
+        let sumCents = 0;
+        state.members.forEach((m) => {
+          const val = parseFloat(customDraft[m.id] || 0);
+          if (Number.isFinite(val) && val > 0) sumCents += toCents(val);
+        });
+
+        const diff = sumCents - totalCents;
+        sumEl.textContent = `${t('customSumLabel')}：${formatMoneyFromCents(sumCents)} / ${formatMoneyFromCents(totalCents)}`;
+
+        if (totalCents === 0 && sumCents === 0) {
+          badgeEl.textContent = '';
+          badgeEl.className = '';
+          barEl.className = 'p-2.5 rounded-lg border-2 border-brand-black text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2 bg-brand-white';
+        } else if (diff === 0) {
+          badgeEl.textContent = `✓ ${t('customMatched')}`;
+          badgeEl.className = 'px-2.5 py-0.5 rounded-full bg-brand-green text-brand-white border border-brand-black text-xs font-black';
+          barEl.className = 'p-2.5 rounded-lg border-2 border-brand-black text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2 bg-brand-green/15';
+        } else if (diff > 0) {
+          badgeEl.textContent = `! ${t('customDiffOver')} ${formatMoneyFromCents(diff)}`;
+          badgeEl.className = 'px-2.5 py-0.5 rounded-full bg-brand-orange text-brand-white border border-brand-black text-xs font-black';
+          barEl.className = 'p-2.5 rounded-lg border-2 border-brand-black text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2 bg-brand-orange/15';
+        } else {
+          badgeEl.textContent = `! ${t('customDiffShort')} ${formatMoneyFromCents(-diff)}`;
+          badgeEl.className = 'px-2.5 py-0.5 rounded-full bg-brand-orange text-brand-white border border-brand-black text-xs font-black';
+          barEl.className = 'p-2.5 rounded-lg border-2 border-brand-black text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2 bg-brand-orange/15';
+        }
+      }
+
+      function renderExpenses() {
+        // 同步檢視模式與排序下拉選單
+        const viewSelect = $('expenseViewSelect');
+        if (viewSelect) viewSelect.value = state.viewMode;
+        const sortSelect = $('sortSelect');
+        if (sortSelect) sortSelect.value = state.sortBy;
+
+        // 渲染分類篩選按鈕列
+        const filterBar = $('categoryFilterBar');
+        const allCategories = ['all', ...CATEGORY_ORDER];
+        filterBar.innerHTML = allCategories
+          .map((cat) => {
+            const active = state.activeCategory === cat;
+            const count =
+              cat === 'all'
+                ? state.expenses.length
+                : state.expenses.filter((e) => e.category === cat).length;
+            const label = cat === 'all' ? t('catAll') : getCategoryLabel(cat);
+            const activeClass =
+              cat === 'all'
+                ? 'bg-brand-black text-brand-white'
+                : `${(CATEGORY_META[cat] || CATEGORY_META.other).bg} ${(CATEGORY_META[cat] || CATEGORY_META.other).text}`;
+            return `
+              <button
+                type="button"
+                data-filter-cat="${cat}"
+                class="filter-cat-btn px-3 py-1.5 rounded-full border-2 border-brand-black text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${active ? `${activeClass} shadow-neo-sm` : 'bg-brand-white text-brand-black hover:bg-neutral-100'}"
+              >
+                <span>${escapeHtml(label)}</span>
+                <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black ${active ? 'bg-brand-white/25' : 'bg-neutral-200'}">${count}</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        filterBar.querySelectorAll('.filter-cat-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeCategory = btn.getAttribute('data-filter-cat');
+            saveState();
+            renderExpenses();
+          });
+        });
+
+        // 篩選與排序清單
+        let filtered =
+          state.activeCategory === 'all'
+            ? state.expenses.slice()
+            : state.expenses.filter((e) => e.category === state.activeCategory);
+
+        filtered.sort((a, b) => {
+          if (state.sortBy === 'dateAsc') {
+            return String(a.date || '').localeCompare(String(b.date || ''));
+          }
+          if (state.sortBy === 'amountDesc') {
+            return toCents(b.amount) - toCents(a.amount);
+          }
+          return String(b.date || '').localeCompare(String(a.date || ''));
+        });
+
+        // 篩選小計
+        const subtotalCents = filtered.reduce((acc, exp) => acc + toCents(exp.amount), 0);
+        $('filteredSubtotalAmount').textContent = formatMoneyFromCents(subtotalCents);
+
+        const settlement = computeSettlement();
+        const listEl = $('expenseList');
+        if (filtered.length === 0) {
+          listEl.className = 'space-y-3';
+          const isTotallyEmpty = state.expenses.length === 0;
+          listEl.innerHTML = `
+            <div class="bg-brand-white border-2 border-dashed border-brand-black rounded-2xl p-8 sm:p-10 text-center space-y-2">
+              <div class="w-12 h-12 rounded-2xl bg-brand-yellow border-2 border-brand-black mx-auto flex items-center justify-center shadow-neo-sm">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+              </div>
+              <div class="font-black text-base sm:text-lg">${escapeHtml(isTotallyEmpty ? t('emptyExpensesTitle') : t('emptyFilteredTitle'))}</div>
+              <p class="text-xs sm:text-sm text-neutral-600 max-w-md mx-auto">${escapeHtml(isTotallyEmpty ? t('emptyExpensesDesc') : t('emptyFilteredDesc'))}</p>
+            </div>
+          `;
+          return;
+        }
+
+        const viewMode = state.viewMode || 'both';
+        listEl.className =
+          viewMode === 'image'
+            ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'
+            : 'space-y-3';
+
+        listEl.innerHTML = filtered
+          .map((exp) => {
+            const meta = CATEGORY_META[exp.category] || CATEGORY_META.other;
+            const payerIdx = Math.max(0, getMemberIndex(exp.payerId));
+            const payerColor = MEMBER_COLORS[payerIdx % MEMBER_COLORS.length];
+            const isUnbal = settlement.unbalancedIds.has(exp.id);
+            const images = Array.isArray(exp.images)
+              ? exp.images.filter((img) => img && isSafeImageSrc(img.src))
+              : [];
+            const canAddMore = images.length < MAX_IMAGES_PER_EXPENSE;
+
+            // 圖片檢視模式：專注呈現收據／項目照片卡片網格
+            if (viewMode === 'image') {
+              const cover = images[0];
+              const extraThumbs =
+                images.length > 1
+                  ? `<div class="flex items-center gap-1.5 overflow-x-auto pt-1">
+                      ${images
+                        .map(
+                          (img, idx) => `
+                        <button
+                          type="button"
+                          data-view-exp="${escapeHtml(exp.id)}"
+                          data-view-idx="${idx}"
+                          class="view-img-btn w-11 h-11 rounded-lg border-2 ${idx === 0 ? 'border-brand-purple' : 'border-brand-black'} overflow-hidden shrink-0 cursor-pointer"
+                          aria-label="Preview image ${idx + 1}"
+                        >
+                          <img src="${escapeHtml(img.src)}" alt="${escapeHtml(img.name || exp.item)}" onerror="this.onerror=null;this.src='${IMAGE_FALLBACK_URL}';" class="w-full h-full object-cover" />
+                        </button>`
+                        )
+                        .join('')}
+                    </div>`
+                  : '';
+
+              return `
+                <article class="bg-brand-white border-2 ${isUnbal ? 'border-brand-orange' : 'border-brand-black'} rounded-2xl p-3.5 shadow-neo-sm flex flex-col gap-2.5 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <span class="px-2 py-0.5 rounded-md border border-brand-black text-[11px] font-bold ${meta.bg} ${meta.text}">${escapeHtml(getCategoryLabel(exp.category))}</span>
+                      <span class="text-[11px] font-bold text-neutral-500">${escapeHtml(exp.date || '')}</span>
+                    </div>
+                    ${isUnbal ? `<span class="px-2 py-0.5 rounded-full bg-brand-orange text-brand-white border border-brand-black text-[10px] font-black shrink-0">! ${escapeHtml(t('unbalancedTag'))}</span>` : ''}
+                  </div>
+
+                  ${
+                    cover
+                      ? `<button
+                          type="button"
+                          data-view-exp="${escapeHtml(exp.id)}"
+                          data-view-idx="0"
+                          class="view-img-btn relative w-full aspect-[4/3] rounded-xl border-2 border-brand-black overflow-hidden bg-neutral-100 group cursor-pointer block"
+                        >
+                          <img src="${escapeHtml(cover.src)}" alt="${escapeHtml(cover.name || exp.item)}" onerror="this.onerror=null;this.src='${IMAGE_FALLBACK_URL}';" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200" />
+                          <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-brand-black/80 text-brand-white text-[11px] font-bold">${images.length} / ${MAX_IMAGES_PER_EXPENSE}</span>
+                        </button>`
+                      : `<button
+                          type="button"
+                          data-quick-exp="${escapeHtml(exp.id)}"
+                          class="quick-add-img-btn w-full aspect-[4/3] rounded-xl border-2 border-dashed border-brand-black bg-neutral-50 hover:bg-brand-pink/20 transition-colors flex flex-col items-center justify-center gap-1.5 p-4 text-center cursor-pointer"
+                        >
+                          <svg class="w-7 h-7 text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
+                          <span class="text-xs font-black text-neutral-700">${escapeHtml(t('noImageYet'))}</span>
+                          <span class="text-[11px] font-medium text-neutral-500">${escapeHtml(t('noImageUploadHint'))}</span>
+                        </button>`
+                  }
+
+                  ${extraThumbs}
+
+                  <div class="flex items-start justify-between gap-2 pt-1 min-w-0">
+                    <div class="min-w-0">
+                      <div class="font-black text-sm sm:text-base leading-snug break-words">${escapeHtml(exp.item)}</div>
+                      <div class="text-xs font-bold text-neutral-500 mt-0.5">${escapeHtml(getMemberName(exp.payerId))}</div>
+                    </div>
+                    <div class="font-black text-lg tracking-tight shrink-0">${formatMoneyFromCents(toCents(exp.amount))}</div>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 pt-2 border-t border-neutral-200 mt-auto">
+                    ${
+                      canAddMore
+                        ? `<button type="button" data-quick-exp="${escapeHtml(exp.id)}" class="quick-add-img-btn px-2.5 py-1 rounded-lg border-2 border-brand-black bg-brand-pink text-xs font-bold hover:opacity-85 cursor-pointer">${escapeHtml(t('btnQuickAddImage'))}</button>`
+                        : `<span class="text-[11px] font-bold text-neutral-400">${images.length}/${MAX_IMAGES_PER_EXPENSE}</span>`
+                    }
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" data-edit-id="${escapeHtml(exp.id)}" class="edit-exp-btn px-2.5 py-1 rounded-lg border-2 border-brand-black bg-brand-yellow text-xs font-bold hover:opacity-85 cursor-pointer">${escapeHtml(t('btnEdit'))}</button>
+                      <button type="button" data-del-id="${escapeHtml(exp.id)}" class="del-exp-btn px-2.5 py-1 rounded-lg border-2 border-brand-black bg-brand-white text-xs font-bold hover:bg-brand-orange hover:text-brand-white transition-colors cursor-pointer">${escapeHtml(t('btnDelete'))}</button>
+                    </div>
+                  </div>
+                </article>
+              `;
+            }
+
+            // 文字明細模式與全部（文字＋圖片）模式
+            const shares = computeExpenseShares(exp);
+            const shareSummary =
+              exp.splitMode === 'custom'
+                ? `${t('customTag')}`
+                : `${t('splitAmongLabel')} ${(exp.equalMemberIds || []).filter((id) => getMemberById(id)).length || state.members.length}${t('peopleUnit')}`;
+
+            const shareDetails = state.members
+              .filter((m) => shares[m.id] > 0)
+              .map((m) => `${escapeHtml(m.name)} ${formatMoneyFromCents(shares[m.id])}`)
+              .join(' · ');
+
+            const textImageBadge =
+              viewMode === 'text' && images.length > 0
+                ? `<button type="button" data-view-exp="${escapeHtml(exp.id)}" data-view-idx="0" class="view-img-btn px-2 py-0.5 rounded-full bg-brand-pink/55 border border-brand-black text-[11px] font-bold inline-flex items-center gap-1 hover:bg-brand-pink cursor-pointer">
+                    <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
+                    <span>${images.length} ${escapeHtml(t('imageCountBadge'))}</span>
+                  </button>`
+                : '';
+
+            const bothImageSection =
+              viewMode === 'both'
+                ? `<div class="border-t-2 border-dashed border-neutral-300 pt-3 mt-3 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-xs font-black text-neutral-600 inline-flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-brand-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
+                        <span>${escapeHtml(t('imageDetailsHeading'))} (${images.length})</span>
+                      </span>
+                      ${
+                        canAddMore
+                          ? `<button type="button" data-quick-exp="${escapeHtml(exp.id)}" class="quick-add-img-btn px-2.5 py-1 rounded-lg border-2 border-brand-black bg-brand-pink text-xs font-bold hover:opacity-85 cursor-pointer">${escapeHtml(t('btnQuickAddImage'))}</button>`
+                          : ''
+                      }
+                    </div>
+                    ${
+                      images.length > 0
+                        ? `<div class="flex flex-wrap gap-2">
+                            ${images
+                              .map(
+                                (img, idx) => `
+                              <button
+                                type="button"
+                                data-view-exp="${escapeHtml(exp.id)}"
+                                data-view-idx="${idx}"
+                                class="view-img-btn w-20 h-20 sm:w-24 sm:h-24 rounded-xl border-2 border-brand-black overflow-hidden bg-neutral-100 shadow-neo-sm hover:-translate-y-0.5 transition-transform cursor-pointer shrink-0"
+                                aria-label="Preview image ${idx + 1}"
+                              >
+                                <img src="${escapeHtml(img.src)}" alt="${escapeHtml(img.name || exp.item)}" onerror="this.onerror=null;this.src='${IMAGE_FALLBACK_URL}';" class="w-full h-full object-cover" />
+                              </button>`
+                              )
+                              .join('')}
+                          </div>`
+                        : `<div class="text-xs font-medium text-neutral-400">${escapeHtml(t('noImageYet'))}</div>`
+                    }
+                  </div>`
+                : '';
+
+            return `
+              <article class="bg-brand-white border-2 ${isUnbal ? 'border-brand-orange' : 'border-brand-black'} rounded-2xl p-4 shadow-neo-sm transition-colors">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="space-y-1.5 min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-md border border-brand-black text-[11px] font-bold ${meta.bg} ${meta.text}">${escapeHtml(getCategoryLabel(exp.category))}</span>
+                      <span class="text-xs font-bold text-neutral-500">${escapeHtml(exp.date || '')}</span>
+                      ${textImageBadge}
+                      ${isUnbal ? `<span class="px-2 py-0.5 rounded-full bg-brand-orange text-brand-white border border-brand-black text-[11px] font-black">! ${escapeHtml(t('unbalancedTag'))}</span>` : ''}
+                    </div>
+
+                    <div class="font-black text-base sm:text-lg leading-snug break-words">${escapeHtml(exp.item)}</div>
+
+                    ${exp.note ? `<p class="text-xs sm:text-sm text-neutral-600 break-words">${escapeHtml(exp.note)}</p>` : ''}
+
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold pt-0.5">
+                      <span class="inline-flex items-center gap-1.5">
+                        <span class="text-neutral-500">${escapeHtml(t('paidByLabel'))}:</span>
+                        <span class="px-2 py-0.5 rounded-full border border-brand-black ${payerColor}">${escapeHtml(getMemberName(exp.payerId))}</span>
+                      </span>
+                      <span class="text-neutral-500">${escapeHtml(shareSummary)}</span>
+                      <span class="text-neutral-400 font-medium break-words">${shareDetails}</span>
+                    </div>
+                  </div>
+
+                  <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t sm:border-t-0 border-neutral-200 pt-2.5 sm:pt-0">
+                    <div class="text-xl sm:text-2xl font-black tracking-tight break-all">${formatMoneyFromCents(toCents(exp.amount))}</div>
+                    <div class="flex flex-wrap items-center justify-end gap-1.5">
+                      ${
+                        viewMode === 'text' && canAddMore
+                          ? `<button type="button" data-quick-exp="${escapeHtml(exp.id)}" class="quick-add-img-btn px-2.5 py-1.5 rounded-lg border-2 border-brand-black bg-brand-pink text-xs font-bold hover:opacity-85 cursor-pointer">${escapeHtml(t('btnQuickAddImage'))}</button>`
+                          : ''
+                      }
+                      <button
+                        type="button"
+                        data-edit-id="${escapeHtml(exp.id)}"
+                        class="edit-exp-btn px-3 py-1.5 rounded-lg border-2 border-brand-black bg-brand-yellow text-xs font-bold hover:opacity-85 cursor-pointer"
+                      >${escapeHtml(t('btnEdit'))}</button>
+                      <button
+                        type="button"
+                        data-del-id="${escapeHtml(exp.id)}"
+                        class="del-exp-btn px-3 py-1.5 rounded-lg border-2 border-brand-black bg-brand-white text-xs font-bold hover:bg-brand-orange hover:text-brand-white transition-colors cursor-pointer"
+                      >${escapeHtml(t('btnDelete'))}</button>
+                    </div>
+                  </div>
+                </div>
+                ${bothImageSection}
+              </article>
+            `;
+          })
+          .join('');
+
+        // 綁定編輯、刪除、燈箱檢視與快速上傳圖片按鈕
+        listEl.querySelectorAll('.edit-exp-btn').forEach((btn) => {
+          btn.addEventListener('click', () => startEditExpense(btn.getAttribute('data-edit-id')));
+        });
+        listEl.querySelectorAll('.del-exp-btn').forEach((btn) => {
+          btn.addEventListener('click', () => promptDeleteExpense(btn.getAttribute('data-del-id')));
+        });
+        listEl.querySelectorAll('.view-img-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            openLightbox(
+              btn.getAttribute('data-view-exp'),
+              parseInt(btn.getAttribute('data-view-idx') || '0', 10)
+            );
+          });
+        });
+        listEl.querySelectorAll('.quick-add-img-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            quickUploadExpenseId = btn.getAttribute('data-quick-exp');
+            $('quickCardImageInput').value = '';
+            $('quickCardImageInput').click();
+          });
+        });
+      }
+
+      function renderSettlement() {
+        const s = computeSettlement();
+        const hasExpenses = state.expenses.length > 0;
+        const isUnbalanced = s.diffCents !== 0 || s.unbalancedIds.size > 0;
+
+        // 同步首頁 Hero 即時概況卡
+        $('heroTotalSpend').textContent = formatMoneyFromCents(s.totalPaidCents);
+        $('heroPeopleCount').textContent = String(state.members.length);
+        $('heroRecordCount').textContent = String(state.expenses.length);
+        $('heroTransferCount').textContent = String(s.transfers.length);
+
+        const pill = $('heroBalancePill');
+        if (!hasExpenses) {
+          pill.textContent = t('statusEmpty');
+          pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold border border-brand-black bg-brand-yellow text-brand-black whitespace-nowrap';
+        } else if (isUnbalanced) {
+          pill.textContent = t('statusUnbalanced');
+          pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold border border-brand-black bg-brand-orange text-brand-white whitespace-nowrap';
+        } else {
+          pill.textContent = t('statusBalanced');
+          pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold border border-brand-black bg-brand-green text-brand-white whitespace-nowrap';
+        }
+
+        // 收支平衡檢核橫幅
+        const banner = $('balanceAlertBanner');
+        if (!hasExpenses) {
+          banner.className = 'p-4 rounded-2xl border-2 border-brand-black shadow-neo-sm flex items-start gap-3 bg-brand-sky/30';
+          banner.innerHTML = `
+            <span class="w-7 h-7 rounded-full bg-brand-sky border-2 border-brand-black flex items-center justify-center shrink-0 font-black text-sm">i</span>
+            <div class="space-y-0.5">
+              <div class="font-black text-sm sm:text-base">${escapeHtml(t('alertEmptyTitle'))}</div>
+              <p class="text-xs sm:text-sm text-neutral-700 leading-relaxed">${escapeHtml(t('alertEmptyDesc'))}</p>
+            </div>
+          `;
+        } else if (isUnbalanced) {
+          banner.className = 'p-4 rounded-2xl border-2 border-brand-black shadow-neo-sm flex items-start gap-3 bg-brand-orange/20';
+          banner.innerHTML = `
+            <span class="w-7 h-7 rounded-full bg-brand-orange text-brand-white border-2 border-brand-black flex items-center justify-center shrink-0 font-black text-sm">!</span>
+            <div class="space-y-0.5">
+              <div class="font-black text-sm sm:text-base">${escapeHtml(t('alertUnbalancedTitle'))}</div>
+              <p class="text-xs sm:text-sm text-neutral-800 leading-relaxed">${escapeHtml(
+                t('alertUnbalancedDesc', {
+                  diff: formatMoneyFromCents(Math.abs(s.diffCents)),
+                  count: s.unbalancedIds.size,
+                })
+              )}</p>
+            </div>
+          `;
+        } else {
+          banner.className = 'p-4 rounded-2xl border-2 border-brand-black shadow-neo-sm flex items-start gap-3 bg-brand-green/15';
+          banner.innerHTML = `
+            <span class="w-7 h-7 rounded-full bg-brand-green text-brand-white border-2 border-brand-black flex items-center justify-center shrink-0 font-black text-sm">✓</span>
+            <div class="space-y-0.5">
+              <div class="font-black text-sm sm:text-base">${escapeHtml(t('alertBalancedTitle'))}</div>
+              <p class="text-xs sm:text-sm text-neutral-700 leading-relaxed">${escapeHtml(t('alertBalancedDesc'))}</p>
+            </div>
+          `;
+        }
+
+        // 4 張統計卡
+        const avgCents = state.members.length > 0 ? Math.round(s.totalPaidCents / state.members.length) : 0;
+        $('sumTotalPaid').textContent = formatMoneyFromCents(s.totalPaidCents);
+        $('sumTotalAllocated').textContent = formatMoneyFromCents(s.totalAllocatedCents);
+        $('sumPerPersonAvg').textContent = formatMoneyFromCents(avgCents);
+        const diffEl = $('sumBalanceDiff');
+        diffEl.textContent = formatMoneyFromCents(s.diffCents);
+        diffEl.className = `text-xl sm:text-2xl font-black mt-1 break-all ${s.diffCents === 0 ? 'text-brand-green' : 'text-brand-orange'}`;
+
+        // 左欄：最少轉帳次數建議
+        $('transferPlanBadge').textContent = `${s.transfers.length} ${t('transferCountSuffix')}`;
+        const transferListEl = $('transferPlanList');
+        if (s.transfers.length === 0) {
+          transferListEl.innerHTML = `
+            <div class="p-6 rounded-xl border-2 border-dashed border-neutral-300 text-center text-sm font-bold text-neutral-500">
+              ${escapeHtml(t('transferEmpty'))}
+            </div>
+          `;
+        } else {
+          const noteHtml = isUnbalanced
+            ? `<div class="p-2.5 rounded-xl bg-brand-yellow/60 border border-brand-black text-xs font-bold mb-2">${escapeHtml(t('transferUnbalancedNote'))}</div>`
+            : '';
+          transferListEl.innerHTML =
+            noteHtml +
+            s.transfers
+              .map((tr) => {
+                const isSettled = state.settledKeys.includes(tr.key);
+                const fromIdx = Math.max(0, getMemberIndex(tr.fromId));
+                const toIdx = Math.max(0, getMemberIndex(tr.toId));
+                return `
+                  <div class="p-3 rounded-xl border-2 border-brand-black flex flex-wrap items-center justify-between gap-2 transition-opacity ${isSettled ? 'bg-neutral-100 opacity-65' : 'bg-brand-white shadow-neo-sm'}">
+                    <div class="flex flex-wrap items-center gap-1.5 text-sm font-bold min-w-0">
+                      <span class="px-2.5 py-0.5 rounded-full border border-brand-black ${MEMBER_COLORS[fromIdx % MEMBER_COLORS.length]}">${escapeHtml(getMemberName(tr.fromId))}</span>
+                      <span class="text-xs text-neutral-500">${escapeHtml(t('transferGives'))} →</span>
+                      <span class="px-2.5 py-0.5 rounded-full border border-brand-black ${MEMBER_COLORS[toIdx % MEMBER_COLORS.length]}">${escapeHtml(getMemberName(tr.toId))}</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0 ml-auto">
+                      <span class="text-base sm:text-lg font-black ${isSettled ? 'line-through text-neutral-500' : 'text-brand-purple'}">${formatMoneyFromCents(tr.cents)}</span>
+                      <button
+                        type="button"
+                        data-settled-key="${escapeHtml(tr.key)}"
+                        class="toggle-settled-btn px-2.5 py-1 rounded-lg border-2 border-brand-black text-xs font-bold cursor-pointer ${isSettled ? 'bg-brand-green text-brand-white' : 'bg-brand-white hover:bg-brand-green/20'}"
+                      >${isSettled ? '✓ ' : ''}${escapeHtml(t('markSettled'))}</button>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('');
+
+          transferListEl.querySelectorAll('.toggle-settled-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const key = btn.getAttribute('data-settled-key');
+              if (state.settledKeys.includes(key)) {
+                state.settledKeys = state.settledKeys.filter((k) => k !== key);
+              } else {
+                state.settledKeys.push(key);
+              }
+              saveState();
+              renderSettlement();
+            });
+          });
+        }
+
+        // 右欄：每位旅伴明細
+        const maxAmount = Math.max(
+          1,
+          ...state.members.map((m) => Math.max(s.paidCents[m.id] || 0, s.owedCents[m.id] || 0))
+        );
+        $('memberLedgerList').innerHTML = state.members
+          .map((m, idx) => {
+            const paid = s.paidCents[m.id] || 0;
+            const owed = s.owedCents[m.id] || 0;
+            const net = s.netCents[m.id] || 0;
+            const paidPct = Math.round((paid / maxAmount) * 100);
+            const owedPct = Math.round((owed / maxAmount) * 100);
+            const netBadge =
+              net > 0
+                ? `<span class="px-2 py-0.5 rounded-full bg-brand-green text-brand-white border border-brand-black text-xs font-black whitespace-nowrap">+${formatMoneyFromCents(net)} (${escapeHtml(t('ledgerReceive'))})</span>`
+                : net < 0
+                ? `<span class="px-2 py-0.5 rounded-full bg-brand-orange text-brand-white border border-brand-black text-xs font-black whitespace-nowrap">${formatMoneyFromCents(net)} (${escapeHtml(t('ledgerPay'))})</span>`
+                : `<span class="px-2 py-0.5 rounded-full bg-neutral-200 border border-brand-black text-xs font-bold whitespace-nowrap">${escapeHtml(t('ledgerEven'))}</span>`;
+            return `
+              <div class="p-3 rounded-xl border-2 border-brand-black bg-brand-white space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-6 h-6 rounded-full border border-brand-black text-[11px] font-black flex items-center justify-center shrink-0 ${MEMBER_COLORS[idx % MEMBER_COLORS.length]}">${idx + 1}</span>
+                    <span class="font-black text-sm truncate">${escapeHtml(m.name)}</span>
+                  </div>
+                  ${netBadge}
+                </div>
+                <div class="space-y-1 text-[11px] font-bold">
+                  <div class="flex items-center gap-2">
+                    <span class="w-10 text-neutral-500 shrink-0">${escapeHtml(t('ledgerPaid'))}</span>
+                    <div class="flex-1 h-2.5 bg-neutral-100 rounded-full border border-brand-black overflow-hidden">
+                      <div class="h-full bg-brand-sky" style="width:${paidPct}%"></div>
+                    </div>
+                    <span class="w-16 text-right shrink-0">${formatMoneyFromCents(paid)}</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-10 text-neutral-500 shrink-0">${escapeHtml(t('ledgerOwed'))}</span>
+                    <div class="flex-1 h-2.5 bg-neutral-100 rounded-full border border-brand-black overflow-hidden">
+                      <div class="h-full bg-brand-pink" style="width:${owedPct}%"></div>
+                    </div>
+                    <span class="w-16 text-right shrink-0">${formatMoneyFromCents(owed)}</span>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      // -------------------- 表單新增 / 編輯 / 刪除 / 重置 --------------------
+      function resetExpenseForm() {
+        editingExpenseId = null;
+        $('expenseForm').reset();
+        $('dateInput').value = getTodayString();
+        splitMode = 'equal';
+        selectedEqualIds = new Set(state.members.map((m) => m.id));
+        customDraft = {};
+        formImages = [];
+        $('imageUrlInput').value = '';
+        $('imageFileInput').value = '';
+        renderFormImages();
+        $('editingBadge').classList.add('hidden');
+        $('cancelEditBtn').classList.add('hidden');
+        $('formModeTitle').textContent = t('addExpenseTitle');
+        $('submitBtnLabel').textContent = t('btnAddExpense');
+        showFormWarning('');
+        renderFormSelectsAndSplits();
+      }
+
+      function commitExpense(payload) {
+        if (editingExpenseId) {
+          const idx = state.expenses.findIndex((e) => e.id === editingExpenseId);
+          if (idx >= 0) {
+            state.expenses[idx] = { ...payload, id: editingExpenseId };
+          }
+          state.settledKeys = [];
+          saveState();
+          resetExpenseForm();
+          renderExpenses();
+          renderSettlement();
+          showToast(t('toastUpdated'), 'success');
+        } else {
+          state.expenses.push({ ...payload, id: uid('exp') });
+          state.settledKeys = [];
+          saveState();
+          resetExpenseForm();
+          renderExpenses();
+          renderSettlement();
+          showToast(t('toastAdded'), 'success');
+        }
+      }
+
+      function handleExpenseSubmit(e) {
+        e.preventDefault();
+        showFormWarning('');
+
+        const item = $('itemInput').value.trim();
+        const amount = parseFloat($('amountInput').value);
+        const payerId = $('payerSelect').value || (state.members[0] && state.members[0].id);
+        const category = $('categorySelect').value || 'other';
+        const date = $('dateInput').value || getTodayString();
+        const note = $('noteInput').value.trim();
+
+        if (!item) {
+          showFormWarning(t('warnMissingItem'));
+          $('itemInput').focus();
+          return;
+        }
+        if (!Number.isFinite(amount) || amount <= 0) {
+          showFormWarning(t('warnInvalidAmount'));
+          $('amountInput').focus();
+          return;
+        }
+
+        if (splitMode === 'equal') {
+          const validSelected = state.members
+            .map((m) => m.id)
+            .filter((id) => selectedEqualIds.has(id));
+          if (validSelected.length === 0) {
+            showFormWarning(t('warnNoParticipant'));
+            return;
+          }
+          commitExpense({
+            item,
+            amount: Math.round(amount * 100) / 100,
+            payerId,
+            category,
+            date,
+            note,
+            splitMode: 'equal',
+            equalMemberIds: validSelected,
+            customSplits: {},
+            images: formImages.map((img) => ({ ...img })),
+          });
+        } else {
+          const customSplits = {};
+          let sumCents = 0;
+          state.members.forEach((m) => {
+            const val = parseFloat(customDraft[m.id] || 0);
+            const cleanVal = Number.isFinite(val) && val > 0 ? Math.round(val * 100) / 100 : 0;
+            customSplits[m.id] = cleanVal;
+            sumCents += toCents(cleanVal);
+          });
+
+          const totalCents = toCents(amount);
+          const payload = {
+            item,
+            amount: Math.round(amount * 100) / 100,
+            payerId,
+            category,
+            date,
+            note,
+            splitMode: 'custom',
+            equalMemberIds: [],
+            customSplits,
+            images: formImages.map((img) => ({ ...img })),
+          };
+
+          if (sumCents !== totalCents) {
+            openConfirmModal({
+              title: t('warnCustomMismatchTitle'),
+              message: t('warnCustomMismatchBody', {
+                item,
+                total: formatMoneyFromCents(totalCents),
+                sum: formatMoneyFromCents(sumCents),
+                diff: formatMoneyFromCents(Math.abs(sumCents - totalCents)),
+              }),
+              confirmText: t('btnSaveAnyway'),
+              cancelText: t('btnBackFix'),
+              onConfirm: () => commitExpense(payload),
+            });
+            return;
+          }
+
+          commitExpense(payload);
+        }
+      }
+
+      function startEditExpense(expenseId) {
+        const exp = state.expenses.find((x) => x.id === expenseId);
+        if (!exp) return;
+
+        editingExpenseId = exp.id;
+        $('itemInput').value = exp.item || '';
+        $('amountInput').value = exp.amount;
+        $('payerSelect').value = getMemberById(exp.payerId) ? exp.payerId : state.members[0].id;
+        $('categorySelect').value = CATEGORY_ORDER.includes(exp.category) ? exp.category : 'other';
+        $('dateInput').value = exp.date || getTodayString();
+        $('noteInput').value = exp.note || '';
+        formImages = Array.isArray(exp.images) ? exp.images.map((img) => ({ ...img })) : [];
+        $('imageUrlInput').value = '';
+        renderFormImages();
+
+        if (exp.splitMode === 'custom') {
+          splitMode = 'custom';
+          customDraft = {};
+          state.members.forEach((m) => {
+            const val = (exp.customSplits || {})[m.id];
+            customDraft[m.id] = val !== undefined && val !== 0 ? String(val) : '';
+          });
+        } else {
+          splitMode = 'equal';
+          const ids = Array.isArray(exp.equalMemberIds) ? exp.equalMemberIds : [];
+          selectedEqualIds = new Set(ids.filter((id) => getMemberById(id)));
+          if (selectedEqualIds.size === 0) selectedEqualIds = new Set(state.members.map((m) => m.id));
+          customDraft = {};
+        }
+
+        $('editingBadge').classList.remove('hidden');
+        $('cancelEditBtn').classList.remove('hidden');
+        $('formModeTitle').textContent = t('editExpenseTitle');
+        $('submitBtnLabel').textContent = t('btnUpdateExpense');
+        showFormWarning('');
+        renderFormSelectsAndSplits();
+        $('calculator').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      function promptDeleteExpense(expenseId) {
+        const exp = state.expenses.find((x) => x.id === expenseId);
+        if (!exp) return;
+        openConfirmModal({
+          title: t('confirmDeleteTitle'),
+          message: t('confirmDeleteBody', {
+            item: exp.item,
+            amount: formatMoneyFromCents(toCents(exp.amount)),
+          }),
+          confirmText: t('confirmDeleteBtn'),
+          cancelText: t('cancelBtn'),
+          onConfirm: () => {
+            state.expenses = state.expenses.filter((x) => x.id !== expenseId);
+            if (editingExpenseId === expenseId) resetExpenseForm();
+            state.settledKeys = [];
+            saveState();
+            renderExpenses();
+            renderSettlement();
+            showToast(t('toastDeleted'), 'info');
+          },
+        });
+      }
+
+      function promptResetAll() {
+        openConfirmModal({
+          title: t('confirmResetTitle'),
+          message: t('confirmResetBody'),
+          confirmText: t('confirmResetBtn'),
+          cancelText: t('cancelBtn'),
+          onConfirm: () => {
+            state.members = createDefaultMembers(4, state.lang);
+            state.expenses = [];
+            state.settledKeys = [];
+            state.activeCategory = 'all';
+            resetExpenseForm();
+            saveState();
+            renderAll();
+            showToast(t('toastReset'), 'info');
+          },
+        });
+      }
+
+      // -------------------- 同行人數調整 --------------------
+      function changeMemberCount(newCount) {
+        const target = parseInt(newCount, 10);
+        if (!Number.isFinite(target)) return;
+        if (target > MAX_MEMBERS) {
+          showToast(t('toastMaxMembers'), 'warning');
+          $('travelerCountInput').value = state.members.length;
+          return;
+        }
+        if (target < MIN_MEMBERS) {
+          showToast(t('toastMinMembers'), 'warning');
+          $('travelerCountInput').value = state.members.length;
+          return;
+        }
+
+        if (target > state.members.length) {
+          while (state.members.length < target) {
+            const idx = state.members.length + 1;
+            const id = uid('m');
+            state.members.push({ id, name: `${t('defaultMemberPrefix')} ${idx}` });
+            selectedEqualIds.add(id);
+          }
+        } else if (target < state.members.length) {
+          while (state.members.length > target) {
+            const last = state.members[state.members.length - 1];
+            const isUsed = state.expenses.some(
+              (exp) =>
+                exp.payerId === last.id ||
+                (exp.splitMode === 'custom' && toCents((exp.customSplits || {})[last.id] || 0) > 0)
+            );
+            if (isUsed) {
+              showToast(t('toastCannotRemoveMember', { name: last.name }), 'warning');
+              break;
+            }
+            state.members.pop();
+            selectedEqualIds.delete(last.id);
+            delete customDraft[last.id];
+          }
+        }
+
+        saveState();
+        renderMembers();
+        renderFormSelectsAndSplits();
+        renderExpenses();
+        renderSettlement();
+      }
+
+      // -------------------- 載入範例資料 --------------------
+      function loadSampleData() {
+        const isZh = state.lang === 'zh';
+        state.members = isZh
+          ? [
+              { id: 'm_1', name: '小明' },
+              { id: 'm_2', name: '小華' },
+              { id: 'm_3', name: '阿哲' },
+              { id: 'm_4', name: '美美' },
+            ]
+          : [
+              { id: 'm_1', name: 'Alex' },
+              { id: 'm_2', name: 'Mia' },
+              { id: 'm_3', name: 'Leo' },
+              { id: 'm_4', name: 'Chloe' },
+            ];
+
+        state.expenses = isZh
+          ? [
+              {
+                id: uid('exp'),
+                item: '高鐵來回團體票',
+                amount: 4800,
+                payerId: 'm_1',
+                category: 'transport',
+                date: '2026-12-19',
+                note: '去回程 4 張合購，小明刷卡先墊',
+                splitMode: 'equal',
+                equalMemberIds: ['m_1', 'm_2', 'm_3', 'm_4'],
+                customSplits: {},
+                images: [
+                  {
+                    id: uid('img'),
+                    src: 'https://placehold.co/600x400/77DDFF/000000?text=HSR+Tickets+Receipt',
+                    name: '高鐵購票證明',
+                  },
+                ],
+              },
+              {
+                id: uid('exp'),
+                item: '港邊海景民宿（一晚）',
+                amount: 6400,
+                payerId: 'm_2',
+                category: 'lodging',
+                date: '2026-12-19',
+                note: '含隔日早餐與停車位',
+                splitMode: 'equal',
+                equalMemberIds: ['m_1', 'm_2', 'm_3', 'm_4'],
+                customSplits: {},
+                images: [
+                  {
+                    id: uid('img'),
+                    src: 'https://placehold.co/600x400/7744FF/FFFFFF?text=Harbor+Airbnb+Invoice',
+                    name: '民宿訂房收據',
+                  },
+                ],
+              },
+              {
+                id: uid('exp'),
+                item: '駁二海產熱炒晚餐',
+                amount: 2100,
+                payerId: 'm_3',
+                category: 'food',
+                date: '2026-12-19',
+                note: '美美吃素只分攤 300，其餘三人各 600',
+                splitMode: 'custom',
+                equalMemberIds: [],
+                customSplits: { m_1: 600, m_2: 600, m_3: 600, m_4: 300 },
+                images: [
+                  {
+                    id: uid('img'),
+                    src: 'https://placehold.co/600x400/FF7744/FFFFFF?text=Seafood+Dinner+Bill',
+                    name: '熱炒結帳帳單',
+                  },
+                  {
+                    id: uid('img'),
+                    src: 'https://placehold.co/600x400/FF88C2/000000?text=Dinner+Table+Photo',
+                    name: '晚餐餐點紀錄',
+                  },
+                ],
+              },
+              {
+                id: uid('exp'),
+                item: '渡輪船票與旗津腳踏車',
+                amount: 900,
+                payerId: 'm_4',
+                category: 'fun',
+                date: '2026-12-20',
+                note: '阿哲先回台北未參加',
+                splitMode: 'equal',
+                equalMemberIds: ['m_1', 'm_2', 'm_4'],
+                customSplits: {},
+                images: [],
+              },
+              {
+                id: uid('exp'),
+                item: '手搖飲與車站伴手禮',
+                amount: 680,
+                payerId: 'm_1',
+                category: 'other',
+                date: '2026-12-20',
+                note: '大家車上點心',
+                splitMode: 'equal',
+                equalMemberIds: ['m_1', 'm_2', 'm_3', 'm_4'],
+                customSplits: {},
+                images: [],
+              },
+            ]
+          : [
+              {
+                id: uid('exp'),
+                item: 'Round-trip Train Tickets',
+                amount: 4800,
+                payerId: 'm_1',
+                category: 'transport',
+                date: '2026-12-19',
+                note: '4 tickets booked together by Alex',
+                splitMode: 'equal',
+                equalMemberIds: ['m_1', 'm_2', 'm_3', 'm_4'],
+                customSplits: {},
+                images: [
+                  {
+                    id: uid('img'),
+                    src: 'https://placehold.co/600x400/77DDFF/000000?text=HSR+Tickets+Receipt',
+                    name: 'Train Receipt',
+                  },
+                ],
+              },
+              {
+                id: uid('exp'),
+                item: 'Harbor View Airbnb (1 night)',
+                amount: 6400,
+                payerId: 'm_2',
+                category: 'lodging',
+                date: '2026-12-19',
+                note: 'Breakfast & parking included',
+                splitMode: 'equal',
+                equalMemberIds: ['m_1', 'm_2', 'm_3', 'm_4'],
+                customSplits: {},
+                images: [
+                  {
+                    id: uid('img'),
+                    src: 'https://placehold.co/600x400/7744FF/FFFFFF?text=Harbor+Airbnb+Invoice',
+                    name: 'Airbnb Invoice',
+                  },
+                ],
+              },
+              {
+                id: uid('exp'),
+                item: 'Seafood Dinner',
+                amount: 2100,
+                payerId: 'm_3',
+                category: 'food',
+                date: '2026-12-19',
+                note: 'Chloe had veggie dish only ($300)',
+                splitMode: 'custom',
+                equalMemberIds: [],
+                customSplits: { m_1: 600, m_2: 600, m_3: 600, m_4: 300 },
+                images: [
+                  {
+                    id: uid('img'),
+                    src: 'https://placehold.co/600x400/FF7744/FFFFFF?text=Seafood+Dinner+Bill',
+                    name: 'Dinner Bill',
+                  },
+                  {
+                    id: uid('img'),
+                    src: 'https://placehold.co/600x400/FF88C2/000000?text=Dinner+Table+Photo',
+                    name: 'Dinner Photo',
+                  },
+                ],
+              },
+              {
+                id: uid('exp'),
+                item: 'Ferry & Bike Rental',
+                amount: 900,
+                payerId: 'm_4',
+                category: 'fun',
+                date: '2026-12-20',
+                note: 'Leo left early',
+                splitMode: 'equal',
+                equalMemberIds: ['m_1', 'm_2', 'm_4'],
+                customSplits: {},
+                images: [],
+              },
+              {
+                id: uid('exp'),
+                item: 'Bubble Tea & Snacks',
+                amount: 680,
+                payerId: 'm_1',
+                category: 'other',
+                date: '2026-12-20',
+                note: 'Shared on the train home',
+                splitMode: 'equal',
+                equalMemberIds: ['m_1', 'm_2', 'm_3', 'm_4'],
+                customSplits: {},
+                images: [],
+              },
+            ];
+
+        state.settledKeys = [];
+        state.activeCategory = 'all';
+        selectedEqualIds = new Set(state.members.map((m) => m.id));
+        resetExpenseForm();
+        saveState();
+        renderAll();
+        showToast(t('toastSampleLoaded'), 'success');
+        $('expenses').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      // -------------------- 安全算術計算機（不使用 eval） --------------------
+      function safeEvaluateExpression(expr) {
+        const cleaned = String(expr || '').replace(/\s+/g, '');
+        if (!cleaned) return 0;
+        if (/[^0-9.+\-*/%]/.test(cleaned)) throw new Error('INVALID');
+
+        // 詞法分析（支援一元負號與百分比）
+        const tokens = [];
+        let i = 0;
+        while (i < cleaned.length) {
+          const ch = cleaned[i];
+          const prev = tokens[tokens.length - 1];
+          const isUnaryMinus =
+            ch === '-' &&
+            (tokens.length === 0 || ['+', '-', '*', '/'].includes(prev));
+
+          if (isUnaryMinus || /[0-9.]/.test(ch)) {
+            let numStr = ch;
+            i++;
+            let dotCount = ch === '.' ? 1 : 0;
+            while (i < cleaned.length && /[0-9.]/.test(cleaned[i])) {
+              if (cleaned[i] === '.') dotCount++;
+              if (dotCount > 1) throw new Error('INVALID');
+              numStr += cleaned[i];
+              i++;
+            }
+            if (numStr === '-' || numStr === '.' || numStr === '-.') throw new Error('INVALID');
+            let val = parseFloat(numStr);
+            if (!Number.isFinite(val)) throw new Error('INVALID');
+            if (i < cleaned.length && cleaned[i] === '%') {
+              val /= 100;
+              i++;
+            }
+            tokens.push(val);
+          } else if (['+', '-', '*', '/'].includes(ch)) {
+            tokens.push(ch);
+            i++;
+          } else {
+            throw new Error('INVALID');
+          }
+        }
+
+        if (tokens.length === 0 || typeof tokens[tokens.length - 1] !== 'number') {
+          throw new Error('INVALID');
+        }
+
+        // 先乘除後加減（Shunting-Yard 精簡實作）
+        const values = [];
+        const ops = [];
+        const prec = { '+': 1, '-': 1, '*': 2, '/': 2 };
+        const applyOp = () => {
+          const op = ops.pop();
+          const b = values.pop();
+          const a = values.pop();
+          if (a === undefined || b === undefined) throw new Error('INVALID');
+          if (op === '+') values.push(a + b);
+          else if (op === '-') values.push(a - b);
+          else if (op === '*') values.push(a * b);
+          else if (op === '/') {
+            if (b === 0) throw new Error('DIV_ZERO');
+            values.push(a / b);
+          }
+        };
+
+        for (const tk of tokens) {
+          if (typeof tk === 'number') {
+            values.push(tk);
+          } else {
+            while (ops.length > 0 && prec[ops[ops.length - 1]] >= prec[tk]) {
+              applyOp();
+            }
+            ops.push(tk);
+          }
+        }
+        while (ops.length > 0) applyOp();
+
+        const result = values[0];
+        if (!Number.isFinite(result)) throw new Error('INVALID');
+        return Math.round(result * 10000) / 10000;
+      }
+
+      function updateCalcDisplay(overrideResult) {
+        const prettyExpr = calcExpr.replace(/\*/g, '×').replace(/\//g, '÷');
+        $('calcExprDisplay').textContent = prettyExpr;
+        $('calcResultDisplay').textContent = overrideResult !== undefined ? overrideResult : prettyExpr || '0';
+        $('calcErrorText').classList.add('hidden');
+      }
+
+      function openCalculator() {
+        const current = parseFloat($('amountInput').value);
+        calcExpr = Number.isFinite(current) && current > 0 ? String(current) : '';
+        calcEvaluated = false;
+        updateCalcDisplay(calcExpr || '0');
+        $('calcModal').classList.remove('hidden');
+      }
+
+      function closeCalculator() {
+        $('calcModal').classList.add('hidden');
+      }
+
+      function pressCalcKey(key) {
+        if (key === 'C') {
+          calcExpr = '';
+          calcEvaluated = false;
+          updateCalcDisplay('0');
+          return;
+        }
+        if (key === 'BACK') {
+          calcExpr = calcExpr.slice(0, -1);
+          calcEvaluated = false;
+          updateCalcDisplay(calcExpr || '0');
+          return;
+        }
+        if (key === '=') {
+          try {
+            const res = safeEvaluateExpression(calcExpr);
+            const rounded = Math.round(res * 100) / 100;
+            const prev = calcExpr.replace(/\*/g, '×').replace(/\//g, '÷');
+            calcExpr = String(rounded);
+            calcEvaluated = true;
+            $('calcExprDisplay').textContent = `${prev} =`;
+            $('calcResultDisplay').textContent = String(rounded);
+            $('calcErrorText').classList.add('hidden');
+          } catch (err) {
+            const errEl = $('calcErrorText');
+            errEl.textContent = err.message === 'DIV_ZERO' ? t('calcErrDivZero') : t('calcErrInvalid');
+            errEl.classList.remove('hidden');
+          }
+          return;
+        }
+
+        if (calcEvaluated && /^[0-9.]$/.test(key)) {
+          calcExpr = '';
+        }
+        calcEvaluated = false;
+
+        if (['+', '-', '*', '/'].includes(key)) {
+          if (!calcExpr && key !== '-') return;
+          if (['+', '-', '*', '/'].includes(calcExpr.slice(-1))) {
+            calcExpr = calcExpr.slice(0, -1) + key;
+          } else {
+            calcExpr += key;
+          }
+        } else {
+          calcExpr += key;
+        }
+        updateCalcDisplay();
+      }
+
+      function applyCalcToAmount() {
+        try {
+          const val = calcExpr ? safeEvaluateExpression(calcExpr) : 0;
+          const rounded = Math.round(val * 100) / 100;
+          if (!Number.isFinite(rounded) || rounded <= 0) {
+            const errEl = $('calcErrorText');
+            errEl.textContent = t('calcErrNegative');
+            errEl.classList.remove('hidden');
+            return;
+          }
+          $('amountInput').value = rounded;
+          updateEqualPreview();
+          updateCustomDiffBar();
+          closeCalculator();
+          showToast(t('toastCalcApplied', { val: formatMoneyFromCents(toCents(rounded)) }), 'success');
+        } catch (err) {
+          const errEl = $('calcErrorText');
+          errEl.textContent = err.message === 'DIV_ZERO' ? t('calcErrDivZero') : t('calcErrInvalid');
+          errEl.classList.remove('hidden');
+        }
+      }
+
+      // -------------------- CSV 範本 / 匯入 / 匯出 --------------------
+      function csvEscape(value) {
+        const str = String(value ?? '');
+        if (/[",\n\r]/.test(str)) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      }
+
+      function parseCSV(text) {
+        const rows = [];
+        let row = [];
+        let cell = '';
+        let inQuotes = false;
+        const clean = text.replace(/^\uFEFF/, '');
+
+        for (let i = 0; i < clean.length; i++) {
+          const ch = clean[i];
+          const next = clean[i + 1];
+          if (inQuotes) {
+            if (ch === '"' && next === '"') {
+              cell += '"';
+              i++;
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              cell += ch;
+            }
+          } else if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(cell.trim());
+            cell = '';
+          } else if (ch === '\r' && next === '\n') {
+            row.push(cell.trim());
+            rows.push(row);
+            row = [];
+            cell = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            row.push(cell.trim());
+            rows.push(row);
+            row = [];
+            cell = '';
+          } else {
+            cell += ch;
+          }
+        }
+        if (cell.length > 0 || row.length > 0) {
+          row.push(cell.trim());
+          rows.push(row);
+        }
+        return rows.filter((r) => r.some((c) => c !== ''));
+      }
+
+      function mapCategoryFromCSV(raw) {
+        const s = String(raw || '').toLowerCase().trim();
+        if (/(餐|飲|食|飯|food|meal|drink|dinner|lunch)/.test(s)) return 'food';
+        if (/(交|通|票|車|油|高鐵|捷運|flight|train|bus|taxi|transport)/.test(s)) return 'transport';
+        if (/(住|宿|飯店|民宿|hotel|airbnb|lodg)/.test(s)) return 'lodging';
+        if (/(娛|樂|玩|門票|船|fun|ticket|tour|park)/.test(s)) return 'fun';
+        return 'other';
+      }
+
+      function ensureMemberByName(name) {
+        const trimmed = String(name || '').trim();
+        if (!trimmed) return state.members[0] ? state.members[0].id : null;
+        const found = state.members.find((m) => m.name === trimmed);
+        if (found) return found.id;
+        if (state.members.length >= MAX_MEMBERS) {
+          return state.members[0].id;
+        }
+        const id = uid('m');
+        state.members.push({ id, name: trimmed });
+        selectedEqualIds.add(id);
+        return id;
+      }
+
+      function triggerDownload(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function downloadCsvTemplate() {
+        const bom = '\uFEFF';
+        const lines = [
+          ['項目', '金額', '付款人', '分類', '日期', '備註', '參與者'],
+          ['高鐵團體票', '4800', '小明', '交通', '2026-12-19', '去回程 4 張', '小明;小華;阿哲;美美'],
+          ['晚餐熱炒', '1600', '小華', '餐飲', '2026-12-19', '含飲料', '小明;小華;阿哲'],
+        ];
+        const csv = bom + lines.map((r) => r.map(csvEscape).join(',')).join('\r\n');
+        triggerDownload('tripsplit-template.csv', csv, 'text/csv;charset=utf-8;');
+        showToast(t('toastTemplateDownloaded'), 'success');
+      }
+
+      function exportCsv() {
+        if (state.expenses.length === 0) {
+          showToast(t('toastCsvEmpty'), 'warning');
+          return;
+        }
+        const bom = '\uFEFF';
+        const header = ['項目', '金額', '付款人', '分類', '日期', '備註', '分攤模式', '參與者', t('csvImageCountCol')];
+        const rows = [header.map(csvEscape).join(',')];
+        state.expenses.forEach((exp) => {
+          const partNames =
+            exp.splitMode === 'custom'
+              ? state.members
+                  .filter((m) => toCents((exp.customSplits || {})[m.id] || 0) > 0)
+                  .map((m) => `${m.name}:${exp.customSplits[m.id]}`)
+                  .join(';')
+              : (exp.equalMemberIds || [])
+                  .filter((id) => getMemberById(id))
+                  .map((id) => getMemberName(id))
+                  .join(';');
+          rows.push(
+            [
+              exp.item,
+              exp.amount,
+              getMemberName(exp.payerId),
+              getCategoryLabel(exp.category),
+              exp.date,
+              exp.note || '',
+              exp.splitMode === 'custom' ? '自訂' : '均分',
+              partNames,
+              Array.isArray(exp.images) ? exp.images.length : 0,
+            ]
+              .map(csvEscape)
+              .join(',')
+          );
+        });
+        triggerDownload(`tripsplit-export-${getTodayString()}.csv`, bom + rows.join('\r\n'), 'text/csv;charset=utf-8;');
+        showToast(t('toastCsvExported'), 'success');
+      }
+
+      function handleCsvImport(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onerror = () => showToast(t('toastCsvInvalid'), 'warning');
+        reader.onload = () => {
+          try {
+            const rows = parseCSV(String(reader.result || ''));
+            if (rows.length === 0) {
+              showToast(t('toastCsvInvalid'), 'warning');
+              return;
+            }
+            const first = rows[0].join(' ').toLowerCase();
+            const hasHeader = /(項目|金額|付款人|item|amount|payer)/.test(first);
+            const dataRows = hasHeader ? rows.slice(1) : rows;
+
+            // 若有標題列則彈性對應欄位位置（支援範本 7 欄與匯出 9 欄格式）
+            let colIdx = { item: 0, amount: 1, payer: 2, cat: 3, date: 4, note: 5, mode: -1, parts: 6 };
+            if (hasHeader) {
+              const header = rows[0].map((h) => h.toLowerCase().trim());
+              const findCol = (re) => header.findIndex((h) => re.test(h));
+              const fi = findCol(/項目|item|title/);
+              const fa = findCol(/金額|amount|price/);
+              const fp = findCol(/付款人|payer/);
+              const fc = findCol(/分類|category/);
+              const fd = findCol(/日期|date/);
+              const fn = findCol(/備註|note/);
+              const fm = findCol(/分攤模式|mode|split/);
+              const fpt = findCol(/參與者|participant/);
+              if (fi >= 0) colIdx.item = fi;
+              if (fa >= 0) colIdx.amount = fa;
+              if (fp >= 0) colIdx.payer = fp;
+              if (fc >= 0) colIdx.cat = fc;
+              if (fd >= 0) colIdx.date = fd;
+              if (fn >= 0) colIdx.note = fn;
+              if (fm >= 0) colIdx.mode = fm;
+              if (fpt >= 0) colIdx.parts = fpt;
+            }
+
+            let imported = 0;
+            let skipped = 0;
+            let unbalancedCount = 0;
+
+            dataRows.forEach((cols) => {
+              const itemName = String(cols[colIdx.item] || '').trim();
+              const rawAmt = String(cols[colIdx.amount] || '').replace(/[$,\s]/g, '');
+              const amt = parseFloat(rawAmt);
+              if (!itemName || !Number.isFinite(amt) || amt <= 0) {
+                skipped++;
+                return;
+              }
+              const payerId = ensureMemberByName(cols[colIdx.payer]);
+              const category = mapCategoryFromCSV(cols[colIdx.cat]);
+              const rawDate = String(cols[colIdx.date] || '').trim();
+              const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : getTodayString();
+              const note = String(cols[colIdx.note] || '').trim();
+              const modeRaw = colIdx.mode >= 0 ? String(cols[colIdx.mode] || '').toLowerCase().trim() : '';
+              const partsRaw = colIdx.parts >= 0 ? String(cols[colIdx.parts] || '').trim() : '';
+
+              const isCustom = /(自訂|custom)/.test(modeRaw) || /:/.test(partsRaw);
+              if (isCustom && partsRaw) {
+                const customSplits = {};
+                let sumCents = 0;
+                partsRaw
+                  .split(/[;；]/)
+                  .map((p) => p.trim())
+                  .filter(Boolean)
+                  .forEach((entry) => {
+                    const [mName, mVal] = entry.split(':').map((s) => s.trim());
+                    const v = parseFloat(String(mVal || '').replace(/[$,\s]/g, ''));
+                    if (mName && Number.isFinite(v) && v >= 0) {
+                      const mid = ensureMemberByName(mName);
+                      customSplits[mid] = Math.round(v * 100) / 100;
+                      sumCents += toCents(customSplits[mid]);
+                    }
+                  });
+                if (sumCents !== toCents(amt)) unbalancedCount++;
+                state.expenses.push({
+                  id: uid('exp'),
+                  item: itemName,
+                  amount: Math.round(amt * 100) / 100,
+                  payerId,
+                  category,
+                  date,
+                  note,
+                  splitMode: 'custom',
+                  equalMemberIds: [],
+                  customSplits,
+                  images: [],
+                });
+              } else {
+                const equalIds = partsRaw
+                  ? partsRaw
+                      .split(/[;；、]/)
+                      .map((p) => p.trim())
+                      .filter(Boolean)
+                      .map((name) => ensureMemberByName(name))
+                  : state.members.map((m) => m.id);
+                state.expenses.push({
+                  id: uid('exp'),
+                  item: itemName,
+                  amount: Math.round(amt * 100) / 100,
+                  payerId,
+                  category,
+                  date,
+                  note,
+                  splitMode: 'equal',
+                  equalMemberIds: equalIds,
+                  customSplits: {},
+                  images: [],
+                });
+              }
+              imported++;
+            });
+
+            if (imported === 0) {
+              showToast(t('toastCsvInvalid'), 'warning');
+              return;
+            }
+            state.settledKeys = [];
+            saveState();
+            renderAll();
+            if (skipped > 0 || unbalancedCount > 0) {
+              showToast(t('toastCsvWithWarn', { count: imported, skipped, unbal: unbalancedCount }), 'warning');
+            } else {
+              showToast(t('toastCsvSuccess', { count: imported }), 'success');
+            }
+            $('expenses').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } catch (err) {
+            showToast(t('toastCsvInvalid'), 'warning');
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+
+      // -------------------- 一鍵分享文字與剪貼簿複製 --------------------
+      function buildShareSummaryText() {
+        const s = computeSettlement();
+        const isZh = state.lang === 'zh';
+        const lines = [];
+        lines.push(isZh ? '【出遊分帳結算清單｜TripSplit】' : '[TripSplit Settlement Summary]');
+        lines.push(
+          isZh
+            ? `同行人數：${state.members.length} 人（${state.members.map((m) => m.name).join('、')}）`
+            : `Travelers: ${state.members.length} (${state.members.map((m) => m.name).join(', ')})`
+        );
+        lines.push(
+          isZh
+            ? `總花費：${formatMoneyFromCents(s.totalPaidCents)}（共 ${state.expenses.length} 筆）`
+            : `Total Spent: ${formatMoneyFromCents(s.totalPaidCents)} (${state.expenses.length} records)`
+        );
+        if (s.diffCents !== 0 || s.unbalancedIds.size > 0) {
+          lines.push(
+            isZh
+              ? `※ 提醒：目前收支相差 ${formatMoneyFromCents(Math.abs(s.diffCents))}，建議先核對「收支不等」項目`
+              : `* Note: Off by ${formatMoneyFromCents(Math.abs(s.diffCents))}, please review unbalanced items.`
+          );
+        }
+        lines.push('');
+        lines.push(isZh ? '── 建議轉帳方式（最少次數）──' : '--- Minimized Transfers ---');
+        if (s.transfers.length === 0) {
+          lines.push(isZh ? '大家已兩清，無需轉帳！' : 'Everyone is settled up!');
+        } else {
+          s.transfers.forEach((tr) => {
+            lines.push(
+              isZh
+                ? `• ${getMemberName(tr.fromId)} 轉給 ${getMemberName(tr.toId)}：${formatMoneyFromCents(tr.cents)}`
+                : `• ${getMemberName(tr.fromId)} pays ${getMemberName(tr.toId)}: ${formatMoneyFromCents(tr.cents)}`
+            );
+          });
+        }
+        lines.push('');
+        lines.push(isZh ? '── 每位旅伴明細 ──' : '--- Per-Person Summary ---');
+        state.members.forEach((m) => {
+          const paid = s.paidCents[m.id] || 0;
+          const owed = s.owedCents[m.id] || 0;
+          const net = s.netCents[m.id] || 0;
+          const netStr = net > 0 ? `+${formatMoneyFromCents(net)}` : formatMoneyFromCents(net);
+          lines.push(
+            isZh
+              ? `${m.name}｜已付 ${formatMoneyFromCents(paid)} / 應付 ${formatMoneyFromCents(owed)} / 淨額 ${netStr}`
+              : `${m.name} | Paid ${formatMoneyFromCents(paid)} / Share ${formatMoneyFromCents(owed)} / Net ${netStr}`
+          );
+        });
+        return lines.join('\n');
+      }
+
+      function copyTextSafely(textarea) {
+        try {
+          textarea.focus();
+          textarea.select();
+          textarea.setSelectionRange(0, textarea.value.length);
+          const ok = document.execCommand('copy');
+          if (ok) {
+            showToast(t('toastCopied'), 'success');
+          } else {
+            showToast(t('toastCopyFallback'), 'warning');
+          }
+        } catch (err) {
+          showToast(t('toastCopyFallback'), 'warning');
+        }
+      }
+
+      // -------------------- 通用確認視窗 --------------------
+      function openConfirmModal({ title, message, confirmText, cancelText, onConfirm }) {
+        $('confirmModalTitle').textContent = title || '';
+        $('confirmModalMessage').textContent = message || '';
+        $('confirmOkBtn').textContent = confirmText || t('confirmDeleteBtn');
+        $('confirmCancelBtn').textContent = cancelText || t('cancelBtn');
+        confirmCallback = typeof onConfirm === 'function' ? onConfirm : null;
+        $('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirmModal() {
+        $('confirmModal').classList.add('hidden');
+        confirmCallback = null;
+      }
+
+      // -------------------- 手機選單與平滑捲動 --------------------
+      function setMobileMenuOpen(open) {
+        $('mobileMenu').classList.toggle('hidden', !open);
+        $('menuOpenIcon').classList.toggle('hidden', open);
+        $('menuCloseIcon').classList.toggle('hidden', !open);
+        $('mobileMenuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+
+      function bindSmoothAnchorNavigation() {
+        document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+          anchor.addEventListener('click', (e) => {
+            const href = anchor.getAttribute('href');
+            if (!href || href === '#') return;
+            const target = href === '#top' ? null : document.querySelector(href);
+            if (href === '#top') {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              setMobileMenuOpen(false);
+              return;
+            }
+            if (target) {
+              e.preventDefault();
+              setMobileMenuOpen(false);
+              target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          });
+        });
+      }
+
+      // -------------------- 事件綁定初始化 --------------------
+      function bindEvents() {
+        bindSmoothAnchorNavigation();
+
+        // 中英雙語切換
+        $('langToggleBtn').addEventListener('click', () => {
+          state.lang = state.lang === 'zh' ? 'en' : 'zh';
+          saveState();
+          renderAll();
+        });
+
+        // 手機版導覽選單
+        $('mobileMenuBtn').addEventListener('click', () => {
+          const isOpen = !$('mobileMenu').classList.contains('hidden');
+          setMobileMenuOpen(!isOpen);
+        });
+
+        // 載入範例資料
+        $('heroLoadSampleBtn').addEventListener('click', loadSampleData);
+        $('loadSampleBtn').addEventListener('click', loadSampleData);
+
+        // CSV 上傳 / 範本下載 / 匯出
+        $('csvFileInput').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          handleCsvImport(file);
+          e.target.value = '';
+        });
+        $('downloadTemplateBtn').addEventListener('click', downloadCsvTemplate);
+        $('exportCsvBtn').addEventListener('click', exportCsv);
+
+        // 同行人數加減與手動輸入
+        $('decreasePeopleBtn').addEventListener('click', () => changeMemberCount(state.members.length - 1));
+        $('increasePeopleBtn').addEventListener('click', () => changeMemberCount(state.members.length + 1));
+        $('travelerCountInput').addEventListener('change', (e) => changeMemberCount(e.target.value));
+
+        // 金額變動時即時更新均分預覽與自訂差額
+        $('amountInput').addEventListener('input', () => {
+          updateEqualPreview();
+          updateCustomDiffBar();
+        });
+
+        // 分攤模式頁籤切換
+        $('splitEqualTab').addEventListener('click', () => {
+          splitMode = 'equal';
+          renderFormSelectsAndSplits();
+        });
+        $('splitCustomTab').addEventListener('click', () => {
+          splitMode = 'custom';
+          renderFormSelectsAndSplits();
+        });
+
+        // 平均分攤全選
+        $('selectAllSplitBtn').addEventListener('click', () => {
+          selectedEqualIds = new Set(state.members.map((m) => m.id));
+          renderFormSelectsAndSplits();
+        });
+
+        // 自訂金額一鍵帶入均分
+        $('autoBalanceCustomBtn').addEventListener('click', () => {
+          const totalCents = toCents(parseFloat($('amountInput').value) || 0);
+          if (totalCents <= 0 || state.members.length === 0) return;
+          const base = Math.floor(totalCents / state.members.length);
+          const rem = totalCents - base * state.members.length;
+          state.members.forEach((m, idx) => {
+            const cents = base + (idx < rem ? 1 : 0);
+            customDraft[m.id] = String(cents / 100);
+          });
+          renderFormSelectsAndSplits();
+        });
+
+        // 表單圖片上傳與網址加入
+        $('imageFileInput').addEventListener('change', (e) => {
+          processUploadedImages(e.target.files, formImages.length, (newImgs) => {
+            formImages = formImages.concat(newImgs);
+            renderFormImages();
+            showToast(t('toastImageAdded', { count: newImgs.length }), 'success');
+          });
+          e.target.value = '';
+        });
+
+        const handleAddImageUrl = () => {
+          const url = $('imageUrlInput').value.trim();
+          if (!url) return;
+          if (!/^https?:\/\//i.test(url)) {
+            showToast(t('toastImageInvalidUrl'), 'warning');
+            return;
+          }
+          if (formImages.length >= MAX_IMAGES_PER_EXPENSE) {
+            showToast(t('toastImageLimit', { max: MAX_IMAGES_PER_EXPENSE }), 'warning');
+            return;
+          }
+          formImages.push({
+            id: uid('img'),
+            src: url,
+            name: 'image-url',
+          });
+          $('imageUrlInput').value = '';
+          renderFormImages();
+          showToast(t('toastImageAdded', { count: 1 }), 'success');
+        };
+        $('addImageUrlBtn').addEventListener('click', handleAddImageUrl);
+        $('imageUrlInput').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            handleAddImageUrl();
+          }
+        });
+
+        // 卡片快速新增圖片
+        $('quickCardImageInput').addEventListener('change', (e) => {
+          const targetId = quickUploadExpenseId;
+          quickUploadExpenseId = null;
+          if (!targetId) {
+            e.target.value = '';
+            return;
+          }
+          const exp = state.expenses.find((x) => x.id === targetId);
+          const existingCount = exp && Array.isArray(exp.images) ? exp.images.length : 0;
+          processUploadedImages(e.target.files, existingCount, (newImgs) => {
+            addImagesToExpense(targetId, newImgs);
+          });
+          e.target.value = '';
+        });
+
+        // 檢視模式（文字／圖片／全部）下拉選單
+        $('expenseViewSelect').addEventListener('change', (e) => {
+          state.viewMode = e.target.value;
+          saveState();
+          renderExpenses();
+        });
+
+        // 排序下拉
+        $('sortSelect').addEventListener('change', (e) => {
+          state.sortBy = e.target.value;
+          saveState();
+          renderExpenses();
+        });
+
+        // 新增 / 儲存表單與取消編輯
+        $('expenseForm').addEventListener('submit', handleExpenseSubmit);
+        $('cancelEditBtn').addEventListener('click', resetExpenseForm);
+
+        // 重置全部
+        $('resetAllBtn').addEventListener('click', promptResetAll);
+
+        // 一鍵分享彈窗
+        $('shareResultBtn').addEventListener('click', () => {
+          if (state.expenses.length === 0) {
+            showToast(t('toastNoShareData'), 'warning');
+            return;
+          }
+          $('shareTextarea').value = buildShareSummaryText();
+          $('shareModal').classList.remove('hidden');
+        });
+        $('closeShareBtn').addEventListener('click', () => $('shareModal').classList.add('hidden'));
+        $('shareModal').addEventListener('click', (e) => {
+          if (e.target.id === 'shareModal') $('shareModal').classList.add('hidden');
+        });
+        $('copyShareBtn').addEventListener('click', () => copyTextSafely($('shareTextarea')));
+
+        // 通用確認彈窗
+        $('closeConfirmBtn').addEventListener('click', closeConfirmModal);
+        $('confirmCancelBtn').addEventListener('click', closeConfirmModal);
+        $('confirmOkBtn').addEventListener('click', () => {
+          const cb = confirmCallback;
+          closeConfirmModal();
+          if (cb) cb();
+        });
+        $('confirmModal').addEventListener('click', (e) => {
+          if (e.target.id === 'confirmModal') closeConfirmModal();
+        });
+
+        // GitHub Pages 部署教學彈窗
+        $('openGithubGuideBtn').addEventListener('click', () => $('githubModal').classList.remove('hidden'));
+        $('closeGithubBtn').addEventListener('click', () => $('githubModal').classList.add('hidden'));
+        $('okGithubBtn').addEventListener('click', () => $('githubModal').classList.add('hidden'));
+        $('githubModal').addEventListener('click', (e) => {
+          if (e.target.id === 'githubModal') $('githubModal').classList.add('hidden');
+        });
+
+        // 內建計算機
+        $('openCalcBtn').addEventListener('click', openCalculator);
+        $('closeCalcBtn').addEventListener('click', closeCalculator);
+        $('calcModal').addEventListener('click', (e) => {
+          if (e.target.id === 'calcModal') closeCalculator();
+        });
+        $('calcKeypad').addEventListener('click', (e) => {
+          const btn = e.target.closest('.calc-key');
+          if (!btn) return;
+          pressCalcKey(btn.getAttribute('data-calc'));
+        });
+        $('applyCalcBtn').addEventListener('click', applyCalcToAmount);
+
+        // FAQ 手風琴展開／收合
+        document.querySelectorAll('.faq-item').forEach((item) => {
+          const toggle = item.querySelector('.faq-toggle');
+          if (!toggle) return;
+          toggle.addEventListener('click', () => {
+            const isOpen = item.getAttribute('data-open') === 'true';
+            item.setAttribute('data-open', isOpen ? 'false' : 'true');
+            toggle.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+          });
+        });
+
+        // 圖片燈箱互動控制
+        $('closeLightboxBtn').addEventListener('click', closeLightbox);
+        $('lightboxPrevBtn').addEventListener('click', () => {
+          lightboxState.index--;
+          renderLightbox();
+        });
+        $('lightboxNextBtn').addEventListener('click', () => {
+          lightboxState.index++;
+          renderLightbox();
+        });
+        $('lightboxDeleteBtn').addEventListener('click', () => {
+          const { expenseId, index } = lightboxState;
+          if (!expenseId) return;
+          openConfirmModal({
+            title: t('confirmDeleteImageTitle'),
+            message: t('confirmDeleteImageBody'),
+            confirmText: t('confirmDeleteBtn'),
+            cancelText: t('cancelBtn'),
+            onConfirm: () => {
+              const exp = state.expenses.find((x) => x.id === expenseId);
+              if (!exp || !Array.isArray(exp.images)) return;
+              exp.images.splice(index, 1);
+              saveState();
+              renderExpenses();
+              if (exp.images.length === 0) closeLightbox();
+              else renderLightbox();
+              showToast(t('toastImageDeleted'), 'info');
+            },
+          });
+        });
+        $('imageLightboxModal').addEventListener('click', (e) => {
+          if (e.target.id === 'imageLightboxModal') closeLightbox();
+        });
+
+        // 鍵盤操作：計算機、圖片燈箱左右切換與 Esc 關閉彈窗
+        document.addEventListener('keydown', (e) => {
+          if (!$('imageLightboxModal').classList.contains('hidden')) {
+            if (e.key === 'Escape') closeLightbox();
+            else if (e.key === 'ArrowLeft') {
+              lightboxState.index--;
+              renderLightbox();
+            } else if (e.key === 'ArrowRight') {
+              lightboxState.index++;
+              renderLightbox();
+            }
+            return;
+          }
+          if (!$('confirmModal').classList.contains('hidden')) {
+            if (e.key === 'Escape') closeConfirmModal();
+            return;
+          }
+          if (!$('shareModal').classList.contains('hidden')) {
+            if (e.key === 'Escape') $('shareModal').classList.add('hidden');
+            return;
+          }
+          if (!$('githubModal').classList.contains('hidden')) {
+            if (e.key === 'Escape') $('githubModal').classList.add('hidden');
+            return;
+          }
+          if ($('calcModal').classList.contains('hidden')) return;
+          if (/^[0-9.+\-*/%]$/.test(e.key)) {
+            e.preventDefault();
+            pressCalcKey(e.key);
+          } else if (e.key === 'Enter' || e.key === '=') {
+            e.preventDefault();
+            pressCalcKey('=');
+          } else if (e.key === 'Backspace') {
+            e.preventDefault();
+            pressCalcKey('BACK');
+          } else if (e.key === 'Escape') {
+            closeCalculator();
+          }
+        });
+      }
+
+      // -------------------- 啟動初始化 --------------------
+      function init() {
+        loadState();
+        $('dateInput').value = getTodayString();
+        bindEvents();
+        renderAll();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
